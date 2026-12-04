@@ -85,3 +85,11 @@
 	path = /home/ka/Repos/github.com/trongnghiango/.gitconfig_custom
 [includeIf "gitdir:/home/ka/Repos/gitlab.com/phongbd/"]
 	path = /home/ka/Repos/gitlab.com/phongbd/.gitconfig_custom
+# GitHub credentials through the gh CLI. The mise shim is used instead of a
+# pinned version path so updating gh does not silently break git auth.
+[credential "https://github.com"]
+	helper =
+	helper = !/home/ka/.local/share/mise/shims/gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !/home/ka/.local/share/mise/shims/gh auth git-credential
