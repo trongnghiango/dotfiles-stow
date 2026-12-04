@@ -85,7 +85,10 @@ vim.opt.swapfile = false
 -- Completion
 -- ============================================================================
 vim.opt.completeopt = { "menu", "menuone", "noselect" }
-vim.opt.conceallevel = 2 -- old 0
+-- conceallevel stays global at 0: render-markdown sets 3 in the windows it
+-- renders, and markdown/ftplugin sets 2 per buffer. Anything higher here would
+-- hide concealed text in every other filetype.
+vim.opt.conceallevel = 0
 
 -- ============================================================================
 -- Other
