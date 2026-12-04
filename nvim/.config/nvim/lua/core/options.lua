@@ -19,6 +19,17 @@ vim.g.loaded_python3_provider = 0
 vim.g.loaded_ruby_provider = 0
 
 -- ============================================================================
+-- PATH
+-- ============================================================================
+-- Mason installs its tools (stylua, prettier, linters, language servers) into
+-- stdpath("data")/mason/bin, which is not on PATH by default. Without this,
+-- conform and nvim-lint cannot find anything Mason installed.
+local mason_bin = vim.fn.stdpath("data") .. "/mason/bin"
+if vim.fn.isdirectory(mason_bin) == 1 and not (vim.env.PATH or ""):find(mason_bin, 1, true) then
+  vim.env.PATH = mason_bin .. ":" .. vim.env.PATH
+end
+
+-- ============================================================================
 -- Editor Behavior
 -- ============================================================================
 vim.o.background = "dark"
