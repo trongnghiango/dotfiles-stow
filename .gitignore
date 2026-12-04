@@ -4,7 +4,12 @@ zsh/.config/zsh/.zcompdump*
 **/.zsh_history*
 shell/.config/shell/profile.local
 HANDOFF.md
+.i915-issue/
+.tmp-*/
 
+# Scratch and logs that should never be tracked
+*.log
+.tmp-*
 temp.md
 setup_arch/
 # Claude AI / Local tools
