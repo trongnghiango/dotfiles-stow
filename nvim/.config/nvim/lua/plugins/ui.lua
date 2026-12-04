@@ -244,9 +244,22 @@ return {
     specs = {
       "folke/snacks.nvim",
       opts = function(_, opts)
+        -- Requiring trouble.sources.snacks at setup time loads trouble.nvim
+        -- on every startup. Resolve it inside the action instead.
+        local function trouble_action(action_opts, desc)
+          return {
+            action = function(picker)
+              require("trouble.sources.snacks").wrap(action_opts)(picker)
+            end,
+            desc = desc,
+          }
+        end
         return vim.tbl_deep_extend("force", opts or {}, {
           picker = {
-            actions = require("trouble.sources.snacks").actions,
+            actions = {
+              trouble_open = trouble_action({ type = "smart" }, "smart-open-with-trouble"),
+              trouble_add = trouble_action({ type = "smart", add = true }, "smart-add-to-trouble"),
+            },
             win = {
               input = {
                 keys = {
