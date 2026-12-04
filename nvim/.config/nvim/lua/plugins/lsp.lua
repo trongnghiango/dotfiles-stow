@@ -1,62 +1,29 @@
 ---@type LazySpec
--- LSP: Language Server Protocol configuration, Mason, and tooling
+-- LSP: Neovim 0.11+ native configuration.
+--
+-- mason-lspconfig no longer accepts `handlers` (removed upstream), so the old
+-- setup function here was silently doing nothing and no server ever started.
+-- Servers now live in lsp/*.lua and are enabled with vim.lsp.enable(), which is
+-- what mason-lspconfig's automatic_enable already expects.
 return {
   {
     "neovim/nvim-lspconfig",
     event = { "BufReadPre", "BufNewFile" },
-    dependencies = {
-      "mason-org/mason-lspconfig.nvim",
-    },
+    dependencies = { "mason-org/mason.nvim", "saghen/blink.cmp" },
     config = function()
-      -- ════════════════════════════════════════════════════════════════════
-      -- LSP Keymaps Setup
-      -- ════════════════════════════════════════════════════════════════════
-      local function setup_keymaps(bufnr)
-        local function map(mode, lhs, rhs, desc)
-          vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, desc = desc, silent = true })
-        end
+      -- Blink is already loaded here (it is a dependency), so its capabilities
+      -- are cheap to add and mean LSP knows the completion provider upfront.
+      local capabilities = vim.lsp.protocol.make_client_capabilities()
+      local ok, blink = pcall(require, "blink.cmp")
+      if ok then
+        capabilities = blink.get_lsp_capabilities(capabilities)
+      end
+      vim.lsp.config("*", { capabilities = capabilities })
 
-        -- Hover & Signature
-        map("n", "K", function()
-          vim.lsp.buf.hover({ border = "rounded", max_height = 25, max_width = 120 })
-        end, "Hover")
-        map({ "n", "i" }, "<C-k>", vim.lsp.buf.signature_help, "Signature Help")
-
-        -- gd, gD, gr, gi, gy handled by Snacks picker (snacks.lua)
-
-        -- Diagnostics navigation
-        map("n", "[d", function()
-          vim.diagnostic.jump({ count = -1 })
-        end, "Prev Diagnostic")
-        map("n", "]d", function()
-          vim.diagnostic.jump({ count = 1 })
-        end, "Next Diagnostic")
-
-        -- <leader>c = Code
-        map({ "n", "v" }, "<leader>ca", vim.lsp.buf.code_action, "Code Action")
-        map("n", "<leader>cr", vim.lsp.buf.rename, "Rename Symbol")
-        map("n", "<leader>cd", vim.diagnostic.open_float, "Line Diagnostic")
-        map(
-          "n",
-          "<leader>cv",
-          "<cmd>vsplit | lua vim.lsp.buf.definition()<cr>",
-          "Definition in Vsplit"
-        )
-
-        -- <leader>l = LSP
-        map("n", "<leader>li", "<cmd>LspInfo<cr>", "LSP Info")
-        map("n", "<leader>lr", "<cmd>LspRestart<cr>", "LSP Restart")
-        map("n", "<leader>lh", function()
-          vim.lsp.inlay_hint.enable(
-            not vim.lsp.inlay_hint.is_enabled({ bufnr = bufnr }),
-            { bufnr = bufnr }
-          )
-        end, "Toggle Inlay Hints")
+      local function map(bufnr, mode, lhs, rhs, desc)
+        vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, desc = desc, silent = true })
       end
 
-      -- ════════════════════════════════════════════════════════════════════
-      -- LSP Attach Handler
-      -- ════════════════════════════════════════════════════════════════════
       vim.api.nvim_create_autocmd("LspAttach", {
         group = vim.api.nvim_create_augroup("UserLspConfig", { clear = true }),
         callback = function(args)
@@ -66,15 +33,32 @@ return {
             return
           end
 
-          setup_keymaps(bufnr)
-          vim.bo[bufnr].omnifunc = "v:lua.vim.lsp.omnifunc"
+          map(bufnr, "n", "K", function()
+            vim.lsp.buf.hover({ border = "rounded", max_height = 25, max_width = 120 })
+          end, "Hover")
+          map(bufnr, { "n", "i" }, "<C-k>", vim.lsp.buf.signature_help, "Signature Help")
+          map(bufnr, "n", "[d", function()
+            vim.diagnostic.jump({ count = -1 })
+          end, "Prev Diagnostic")
+          map(bufnr, "n", "]d", function()
+            vim.diagnostic.jump({ count = 1 })
+          end, "Next Diagnostic")
+          map(bufnr, { "n", "v" }, "<leader>ca", vim.lsp.buf.code_action, "Code Action")
+          map(bufnr, "n", "<leader>cr", vim.lsp.buf.rename, "Rename Symbol")
+          map(bufnr, "n", "<leader>cd", vim.diagnostic.open_float, "Line Diagnostic")
+          map(bufnr, "n", "<leader>cv", "<cmd>vsplit | lua vim.lsp.buf.definition()<cr>",
+            "Definition in Vsplit")
+          map(bufnr, "n", "<leader>li", "<cmd>LspInfo<cr>", "LSP Info")
+          map(bufnr, "n", "<leader>lr", "<cmd>LspRestart<cr>", "LSP Restart")
+          map(bufnr, "n", "<leader>lh", function()
+            vim.lsp.inlay_hint.enable(
+              not vim.lsp.inlay_hint.is_enabled({ bufnr = bufnr }),
+              { bufnr = bufnr }
+            )
+          end, "Toggle Inlay Hints")
 
-          -- Inlay hints disabled by default (toggle with <leader>lh)
-
-          -- Document highlight on cursor hold
           if client.server_capabilities.documentHighlightProvider then
-            local group =
-              vim.api.nvim_create_augroup("LspDocumentHighlight_" .. bufnr, { clear = true })
+            local group = vim.api.nvim_create_augroup("LspDocumentHighlight_" .. bufnr, { clear = true })
             vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
               buffer = bufnr,
               group = group,
@@ -89,9 +73,6 @@ return {
         end,
       })
 
-      -- ════════════════════════════════════════════════════════════════════
-      -- Diagnostic Configuration
-      -- ════════════════════════════════════════════════════════════════════
       vim.diagnostic.config({
         virtual_text = true,
         underline = true,
@@ -105,186 +86,39 @@ return {
             [vim.diagnostic.severity.INFO] = "󰋽 ",
             [vim.diagnostic.severity.HINT] = "󰌶 ",
           },
-          numhl = {
-            [vim.diagnostic.severity.ERROR] = "ErrorMsg",
-            [vim.diagnostic.severity.WARN] = "WarningMsg",
-          },
         },
       })
     end,
   },
   {
     "mason-org/mason.nvim",
-    lazy = false,
-    cmd = "Mason",
+    cmd = { "Mason", "MasonInstall", "MasonUpdate", "MasonUninstall", "MasonUninstallAll", "MasonLog" },
     config = function()
       require("mason").setup()
     end,
   },
   {
     "mason-org/mason-lspconfig.nvim",
-    lazy = false,
-    dependencies = { "neovim/nvim-lspconfig" },
+    event = "BufReadPre",
+    dependencies = { "mason-org/mason.nvim" },
     config = function()
-      local mason_lspconfig = require("mason-lspconfig")
-      local lspconfig = require("lspconfig")
-
-      -- Lấy capabilities từ blink.cmp để LSP biết hỗ trợ auto-completion
-      local capabilities = require("blink.cmp").get_lsp_capabilities()
-
-      local function default_setup(server_name)
-        lspconfig[server_name].setup({
-          capabilities = capabilities, -- Truyền vào đây
-        })
-      end
-
-      local handlers = {
-        default_setup,
-
-        ["lua_ls"] = function()
-          lspconfig.lua_ls.setup({
-            capabilities = capabilities,
-            settings = {
-              Lua = {
-                diagnostics = {
-                  globals = { "vim" },
-                  disable = { "inject-field", "undefined-field", "missing-fields" },
-                },
-                runtime = { version = "LuaJIT" },
-                workspace = {
-                  library = { vim.env.VIMRUNTIME },
-                  checkThirdParty = false,
-                },
-                telemetry = { enable = false },
-              },
-            },
-          })
-        end,
-        ["ts_ls"] = function()
-          lspconfig.ts_ls.setup({
-            capabilities = capabilities,
-            settings = {
-              -- QUAN TRỌNG: Tắt hết mấy cái tự thêm ngoặc () của LSP đi
-              -- Để tránh nó chèn nhầm vị trí gây ra lỗi React.use()Effect
-              completions = {
-                completeFunctionCalls = false,
-              },
-              typescript = {
-                suggest = {
-                  completeFunctionCalls = false, -- Tắt
-                  includeCompletionsForModuleExports = true, -- Giữ lại cái này để Auto Import
-                },
-              },
-              javascript = {
-                suggest = {
-                  completeFunctionCalls = false, -- Tắt
-                  includeCompletionsForModuleExports = true,
-                },
-              },
-            },
-          })
-        end,
-
-        -- THÊM CẤU HÌNH MỚI CHO PYRIGHT TẠI ĐÂY
-        ["pyright"] = function()
-          lspconfig.pyright.setup({
-            capabilities = capabilities,
-            settings = {
-              python = {
-                analysis = {
-                  -- Tự động tìm đường dẫn import
-                  autoSearchPaths = true,
-                  useLibraryCodeForTypes = true,
-                  diagnosticMode = "workspace",
-                },
-              },
-            },
-            -- HOOK QUAN TRỌNG: Tự động trỏ Pyright vào .venv khi mở dự án
-            on_new_config = function(new_config, new_root_dir)
-              -- Tìm folder .venv hoặc venv
-              local venv = vim.fs.find(
-                { ".venv", "venv", "env" },
-                { path = new_root_dir, type = "directory" }
-              )[1]
-
-              if venv then
-                -- Nếu tìm thấy, ép Pyright dùng python trong đó
-                local python_path = venv .. "/bin/python"
-                new_config.settings.python.pythonPath = python_path
-              else
-                -- Nếu không thấy, fallback về python hệ thống
-                new_config.settings.python.pythonPath = vim.fn.exepath("python3")
-              end
-            end,
-          })
-        end,
-
-        ["intelephense"] = function()
-          local get_license = function()
-            local path = os.getenv("HOME") .. "/intelephense/license.txt"
-            local f = io.open(path, "rb") -- Bỏ assert để không crash
-            if f then
-              local content = f:read("*a")
-              f:close()
-              return string.gsub(content, "%s+", "")
-            end
-            return nil -- Trả về nil nếu không tìm thấy file
-          end
-
-          lspconfig.intelephense.setup({
-            capabilities = capabilities,
-            cmd = { "intelephense", "--stdio" },
-            filetypes = { "php", "blade" },
-            root_dir = lspconfig.util.root_pattern("composer.json", ".git"),
-            init_options = { licenceKey = get_license() },
-          })
-        end,
-      }
-
-      mason_lspconfig.setup({ handlers = handlers })
+      -- automatic_enable is on by default: any server installed through Mason
+      -- is enabled with vim.lsp.enable() and configured from lsp/*.lua.
+      require("mason-lspconfig").setup({
+        ensure_installed = { "lua_ls", "ts_ls", "pyright", "bashls", "jsonls", "yamlls", "cssls", "html" },
+      })
     end,
   },
   {
     "WhoIsSethDaniel/mason-tool-installer.nvim",
-    lazy = false,
-    dependencies = { "mason-org/mason-lspconfig.nvim" },
+    event = "VeryLazy",
+    dependencies = { "mason-org/mason.nvim" },
     config = function()
       require("mason-tool-installer").setup({
         ensure_installed = {
-          -- Language Servers
-          "lua_ls",
-          -- "gopls",
-          "zls",
-          "ts_ls",
-          "rust-analyzer",
-          -- "intelephense",
-          "bashls",
-          "pyright",
-          "cssls",
-          "html",
-          "jsonls",
-          "yamlls",
-          -- Linters
-          "eslint_d",
-          "luacheck",
-          "golangci-lint",
-          "shellcheck",
-          "markdownlint",
-          "yamllint",
-          "jsonlint",
-          "htmlhint",
-          "stylelint",
-          -- "phpstan",
-          "ruff",
-          "mypy",
-          -- Formatters
-          "stylua",
-          -- "goimports",
-          "prettier",
-          "black",
-          "isort",
-          "shfmt",
-          -- "pint",
+          "eslint_d", "luacheck", "golangci-lint", "shellcheck", "markdownlint",
+          "yamllint", "jsonlint", "htmlhint", "stylelint", "ruff", "mypy",
+          "stylua", "prettier", "black", "isort", "shfmt",
         },
       })
     end,
