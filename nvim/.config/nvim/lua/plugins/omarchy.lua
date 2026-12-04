@@ -50,6 +50,7 @@ return {
     "ellisonleao/gruvbox.nvim",
     lazy = true,
     priority = 1000,
+    enabled = false, -- theme riêng: dùng catppuccin, không để Omarchy kéo gruvbox
   },
   {
     "rebelot/kanagawa.nvim",

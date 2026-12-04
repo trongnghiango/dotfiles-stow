@@ -7,6 +7,7 @@ return {
   {
     "saghen/blink.cmp",
     version = "*",
+    event = { "InsertEnter", "CmdlineEnter" },
     config = function()
       require("blink.cmp").setup({
         snippets = { preset = "default" },
@@ -85,7 +86,7 @@ return {
   {
     "nvim-treesitter/nvim-treesitter",
     build = ":TSUpdate",
-    lazy = false,
+    event = { "BufReadPre", "BufNewFile" },
     config = function()
       require("nvim-treesitter").setup({
         ensure_installed = {
@@ -169,7 +170,7 @@ return {
   -- ════════════════════════════════════════════════════════════════════════════
   {
     "windwp/nvim-ts-autotag",
-    event = { "BufReadPost", "BufNewFile" },
+    ft = { "html", "javascript", "javascriptreact", "typescript", "typescriptreact", "vue", "svelte", "xml", "php" },
     opts = {},
   },
 

@@ -29,8 +29,8 @@ end
 require("lazy").setup({ import = "plugins" }, {
   install = {
     missing = true,
-    colorscheme = { "gruvbox_material" },
-    -- colorscheme = { "habamax" }
+    -- Fallback while lazy installs; the real theme is applied by catppuccin.
+    colorscheme = { "catppuccin", "gruvbox_material" },
   },
   checker = {
     enabled = true,

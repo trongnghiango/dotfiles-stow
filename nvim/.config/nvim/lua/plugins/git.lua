@@ -142,6 +142,13 @@ return {
     cmd = { "DiffviewOpen", "DiffviewClose", "DiffviewToggleFiles", "DiffviewFocusFiles" },
   },
   -- Git related plugins
-  "tpope/vim-fugitive",
-  "tpope/vim-rhubarb",
+  {
+    "tpope/vim-fugitive",
+    cmd = { "Git", "G", "Gvdiff", "Gedit", "Gsplit" },
+  },
+  {
+    "tpope/vim-rhubarb",
+    cmd = "GBrowse",
+    dependencies = { "tpope/vim-fugitive" },
+  },
 }

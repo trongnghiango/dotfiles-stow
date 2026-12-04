@@ -11,14 +11,21 @@ return {
     -- Custom Linter Configurations
     -- ══════════════════════════════════════════════════════════════════════════
 
-    -- Customize golangci-lint
-    local golangcilint = lint.linters.golangcilint
-    golangcilint.ignore_exitcode = true
-    golangcilint.args = {
-      "run",
-      "--out-format=json",
-      "--issues-exit-code=0",
-    }
+    -- Customize golangci-lint.
+    -- `lint.linters.golangcilint` shells out to `golangci-lint version` and
+    -- `go env GOMOD` the moment the module is required (~190 ms on a cold
+    -- page cache). Override the key with a function so nvim-lint calls it
+    -- only when a Go buffer is actually linted.
+    lint.linters["golangcilint"] = function()
+      local l = require("lint.linters.golangcilint")
+      l.ignore_exitcode = true
+      l.args = {
+        "run",
+        "--out-format=json",
+        "--issues-exit-code=0",
+      }
+      return l
+    end
 
     -- Configure luacheck
     local luacheck = lint.linters.luacheck
