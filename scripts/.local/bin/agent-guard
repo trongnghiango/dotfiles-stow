@@ -39,6 +39,11 @@ while IFS=: read -r file line content; do
        [[ "$file" =~ ^docs/ ]]; then
         continue
     fi
+    # Ignore pure comment lines
+    trimmed="${content#"${content%%[![:space:]]*}"}"
+    case "$trimmed" in
+        \#*) continue ;;
+    esac
     # Check if content has eval
     if echo "$content" | grep -qE '\beval\b'; then
         log_err "$file:$line contains 'eval': $content"
@@ -69,21 +74,29 @@ while IFS=: read -r file line content; do
 done < <(git -C "$DOTFILES_ROOT" grep -n -E 'sed[[:space:]]+-[^[:space:]]*i' -- '*.sh' 'scripts/' || true)
 
 # ------------------------------------------------------------------------------
-# 3. CHECK FOR HARDCODED /TMP PID/SOCKET/STATE FILES
+# 3. CHECK FOR HARDCODED /TMP PATHS (PID/SOCKET/STATE/CACHE/LOG)
+#    Catches quoted literals, unquoted paths and fallbacks such as
+#    "${XDG_RUNTIME_DIR:-/tmp}/x.pid". Comment-only lines are ignored, and
+#    mktemp/tmpfiles.d usages are legitimate exceptions.
 # ------------------------------------------------------------------------------
-echo "▸ Checking for un-namespaced /tmp state/socket/PID files..."
+echo "▸ Checking for un-namespaced /tmp paths..."
 while IFS=: read -r file line content; do
-    if [[ "$file" =~ scripts/.local/bin/agent-guard$ ]] || \
-       [[ "$file" =~ ^docs/ ]] || \
-       [[ "$file" =~ ^.git/ ]] || \
-       [[ "$file" =~ dwm-dropdown$ ]] || \
-       [[ "$file" =~ dwm-msg\.c$ ]]; then
-        continue
+    case "$file" in
+        scripts/.local/bin/agent-guard|docs/*|*.md) continue ;;
+        suckless/.local/src/st/*) continue ;;  # upstream helper script (vendor)
+    esac
+    # Ignore pure comment lines (#, //, /*, *, ;) and doc-only mentions.
+    trimmed="${content#"${content%%[![:space:]]*}"}"
+    case "$trimmed" in
+        \#*|//*|/\**|\**|';'*) continue ;;
+    esac
+    case "$content" in
+        *mktemp*|*tmpfiles.d*) continue ;;
+    esac
+    if echo "$content" | grep -qE '(^|[^[:alnum:]_])/tmp([^[:alnum:]_]|$)'; then
+        log_err "$file:$line hardcodes /tmp: $content"
     fi
-    if echo "$content" | grep -qE '"/tmp/[a-zA-Z0-9_-]+\.(pid|sock|state|meta|status)"'; then
-        log_err "$file:$line hardcodes /tmp state/PID/socket: $content"
-    fi
-done < <(git -C "$DOTFILES_ROOT" grep -n -E '"/tmp/[a-zA-Z0-9_-]+\.(pid|sock|state|meta|status)"' -- '*.sh' 'scripts/' 'suckless/' || true)
+done < <(git -C "$DOTFILES_ROOT" grep -n -I -E '/tmp' -- . || true)
 
 echo "--------------------------------------------------------"
 if [ "$ERRORS" -gt 0 ]; then

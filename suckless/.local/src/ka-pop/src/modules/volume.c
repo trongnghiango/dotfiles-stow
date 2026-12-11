@@ -48,14 +48,20 @@ static int g_stream_count = 0;
 /* Bắn tín hiệu SIGRTMIN+11 trực tiếp trong C tới dwmblocks (< 10µs, 0 fork, 0 subshell) */
 static void signal_dwmblocks_volume(void) {
     const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
+    const char *state_home = getenv("XDG_STATE_HOME");
+    const char *home = getenv("HOME");
     char pid_file[128];
     if (runtime_dir && runtime_dir[0]) {
-        snprintf(pid_file, sizeof(pid_file), "%s/dwmblocks.pid", runtime_dir);
+        snprintf(pid_file, sizeof(pid_file), "%s/dwmblocks/dwmblocks.pid", runtime_dir);
+    } else if (state_home && state_home[0]) {
+        snprintf(pid_file, sizeof(pid_file), "%s/ka/dwmblocks.pid", state_home);
+    } else if (home && home[0]) {
+        snprintf(pid_file, sizeof(pid_file), "%s/.local/state/ka/dwmblocks.pid", home);
     } else {
-        snprintf(pid_file, sizeof(pid_file), "/tmp/dwmblocks-%d.pid", getuid());
+        pid_file[0] = '\0';
     }
 
-    FILE *f = fopen(pid_file, "r");
+    FILE *f = pid_file[0] ? fopen(pid_file, "r") : NULL;
     if (f) {
         pid_t pid = 0;
         if (fscanf(f, "%d", &pid) == 1 && pid > 0) {

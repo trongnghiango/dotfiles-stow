@@ -1,10 +1,10 @@
 #TAG,NAME,TIER,DEPS,PURPOSE
 ,base,1,base,Minimal Arch Linux system.
-,base-devel,1,base,"Essential compilation tools (gcc, make, etc.)."
+B,base-devel,1,base,"Essential compilation tools (gcc, make, etc.)."
 ,direnv,1,base,Environment switcher loaded in env.zsh (eval direnv hook zsh).
 ,efibootmgr,1,base,Manipulates EFI Boot Manager variables.
 ,linux-firmware,1,base,Firmware files for Linux kernel.
-,linux-lts,1,base,Long Term Support Linux kernel.
+,linux,1,base,Linux kernel installed by install_arch.sh (vmlinuz-linux).
 ,lvm2,1,base,Logical Volume Manager tools.
 ,man-db,1,base,Read man pages of programs.
 ,networkmanager,1,base,Manages network connections.
@@ -12,28 +12,35 @@
 ,sudo,1,base,Users to run programs with security privileges.
 ,zram-generator,1,base,Manages zram swap devices automatically.
 ,dunst,2,x11,Suckless notification daemon; paired with libnotify.
-,fontconfig,2,dwm+st,Library for configuring and customizing font access.
-,harfbuzz,2,st,OpenType text shaping engine required to compile st with ligatures support.
-,imlib2,2,dwm,Image loading and rendering library for DWM icon and tag preview.
-,libxcb,2,dwm,X C Binding client library required for DWM and suckless builds.
-,libxft,2,dwm+st,FreeType font rendering library for DWM and ST.
-,libxinerama,2,dwm,Xinerama multi-monitor extension library for DWM.
-,libxrender,2,dwm+st,X Rendering Extension client library.
-,alsa-lib,2,dwmblocks,ALSA library required for dwmblocks native volume.
-,libxfixes,2,dwm,XFixes library required for ka-clipd.
-,gtk3,2,dwm,GTK3 library required for ka-pop.
+,ffmpeg,2,x11,Command-line encoder used by record for screen capture and thumbnails.
+B,fontconfig,2,dwm+st,Library for configuring and customizing font access.
+B,harfbuzz,2,st,OpenType text shaping engine required to compile st with ligatures support.
+B,imlib2,2,dwm,Image loading and rendering library for DWM icon and tag preview.
+B,libxcb,2,dwm,X C Binding client library required for DWM and suckless builds.
+B,libxft,2,dwm+st,FreeType font rendering library for DWM and ST.
+B,libx11,2,dwm,X11 client library headers required to build DWM and ST.
+B,libxinerama,2,dwm,Xinerama multi-monitor extension library for DWM.
+B,libxext,2,dwm,X11 extension headers required to build DWM.
+B,libxrender,2,dwm+st,X Rendering Extension client library.
+B,alsa-lib,2,dwmblocks,ALSA library required for dwmblocks native volume.
+B,libxfixes,2,dwm,XFixes library required for ka-clipd.
+B,gtk3,2,dwm,GTK3 library required for ka-pop.
 ,maim,2,x11,Can take quick screenshots (used by maimpick script).
 ,slop,2,x11,Screen selection tool used by maim and ocr.
+B,pkgconf,2,dwm,pkg-config compatible resolver used by the suckless Makefiles.
 ,picom,2,x11,Modern X compositor for transparency and removing screen-tearing; uses glx backend with vsync.
 ,rofi,2,x11,"Window switcher, application launcher and dmenu replacement."
 ,slock,2,x11,You to lock your computer with a simple password prompt.
 ,unclutter,2,x11,Hides an inactive mouse cursor after a few seconds.
+,xcape,2,x11,Maps Super to Escape on tap (remaps script).
 ,xclip,2,x11,For copying and pasting from the command line.
 ,xdotool,2,x11,Window action utilities on the command line (used in DWM scripts).
 ,xorg-server,2,x11,Graphical server. This first one may take a while as it pulls many other dependencies first on clean installs.
 ,xorg-setxkbmap,2,x11,Keyboard layout configuration utility.
 ,xorg-xinit,2,x11,Starts the graphical server.
+,xorg-xinput,2,x11,Configures input devices from the CLI (touchpad-toggle).
 ,xorg-xprop,2,x11,Tool for detecting window properties.
+,xorg-xrdb,2,x11,Loads Xresources into the running X server (xinitrc).
 ,xorg-xrandr,2,x11,"Set resolution, mode, rate ."
 ,xorg-xset,2,x11,Utility for configuring and ajusting X server
 ,xorg-xsetroot,2,x11,Sets window parameters of the root window.
@@ -79,6 +86,7 @@
 ,pulsemixer,6,dwmblocks,Is an audio mixer CLI tool for volume control.
 ,wireplumber,6,pipewire,Audio session manager for Pipewire.
 A,brave-bin,7,browser,Default web browser (BROWSER env var).
+,firefox,7,browser,Fallback web browser (firefox-esr on Debian/Void).
 ,cloudflared,7,net,Establishes Cloudflare tunnel connections.
 ,curl,7,net,Transfers HTTP payload on CLI.
 ,dnsmasq,7,net,Configures local DNS proxy cache.

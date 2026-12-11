@@ -7,18 +7,34 @@ set -eo pipefail
 bmdirs="${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs"
 bmfiles="${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-files"
 
-shell_shortcuts="${XDG_CONFIG_HOME:-$HOME/.config}/shell/shortcutrc"
-shell_env_shortcuts="${XDG_CONFIG_HOME:-$HOME/.config}/shell/shortcutenvrc"
-zsh_named_dirs="${XDG_CONFIG_HOME:-$HOME/.config}/shell/zshnameddirrc"
-lf_shortcuts="${XDG_CONFIG_HOME:-$HOME/.config}/lf/shortcutrc"
-vim_shortcuts="${XDG_CONFIG_HOME:-$HOME/.config}/nvim/shortcuts.vim"
+# Generated files live outside the Stow tree; writing through a stow symlink
+# would edit the repository and de-stow the file on the next run.
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ka/shortcuts"
+FINAL_SHORTCUTS="$STATE_DIR/shortcutrc"
+FINAL_ENV="$STATE_DIR/shortcutenvrc"
+FINAL_ZSH="$STATE_DIR/zshnameddirrc"
+FINAL_LF="$STATE_DIR/lf/shortcutrc"
+FINAL_VIM="$STATE_DIR/nvim/shortcuts.vim"
 
-mkdir -p "$(dirname "$shell_shortcuts")" "$(dirname "$lf_shortcuts")" "$(dirname "$vim_shortcuts")"
+umask 077
+mkdir -p "$STATE_DIR/lf" "$STATE_DIR/nvim"
 
-# Remove existing generated files safely (never touch /dev/null)
-rm -f "$lf_shortcuts" "$zsh_named_dirs" "$vim_shortcuts" 2>/dev/null || true
+# Write into a private temp dir, then rename into place (atomic, 0600).
+WORK_DIR="$(mktemp -d "$STATE_DIR/.tmp.XXXXXX")"
+cleanup() { rm -rf "$WORK_DIR"; }
+trap cleanup EXIT HUP INT TERM
+
+shell_shortcuts="$WORK_DIR/shortcutrc"
+shell_env_shortcuts="$WORK_DIR/shortcutenvrc"
+zsh_named_dirs="$WORK_DIR/zshnameddirrc"
+lf_shortcuts="$WORK_DIR/lf-shortcutrc"
+vim_shortcuts="$WORK_DIR/shortcuts.vim"
+
 printf "# vim: filetype=sh\nalias " > "$shell_shortcuts"
 printf "# vim: filetype=sh\n" > "$shell_env_shortcuts"
+: > "$zsh_named_dirs"
+: > "$lf_shortcuts"
+: > "$vim_shortcuts"
 
 resolve_path() {
     local raw="$1"
@@ -84,3 +100,9 @@ if [ -f "$bmfiles" ]; then
 ' "$key" "$expanded" >> "$vim_shortcuts"
     done < "$bmfiles"
 fi
+
+mv -f "$shell_shortcuts" "$FINAL_SHORTCUTS"
+mv -f "$shell_env_shortcuts" "$FINAL_ENV"
+mv -f "$zsh_named_dirs" "$FINAL_ZSH"
+mv -f "$lf_shortcuts" "$FINAL_LF"
+mv -f "$vim_shortcuts" "$FINAL_VIM"

@@ -5,11 +5,12 @@
 # ==============================================================================
 set -euo pipefail
 
-CACHE_FILE="${XDG_CACHE_HOME:-$HOME/.cache}/weatherreport"
+CACHE_FILE="${XDG_CACHE_HOME:-$HOME/.cache}/ka/weatherreport"
 LOC_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/weather_location"
 mkdir -p "$(dirname "$CACHE_FILE")" 2>/dev/null || true
 if ! touch "$CACHE_FILE" 2>/dev/null; then
-  CACHE_FILE="/tmp/weatherreport"
+  echo "ka-weather: không tạo được cache ${CACHE_FILE}" >&2
+  exit 1
 fi
 
 LAT="10.823"
@@ -92,15 +93,16 @@ PARSED="$(echo "$RAW" | jq -c --arg city "$CITY" '
   }
 ')"
 
-# Ghi an toàn vào file cache (atomic via tmp file)
-TMP_DIR="/tmp"
-if [[ -n "${XDG_RUNTIME_DIR:-}" && -w "$XDG_RUNTIME_DIR" ]]; then
-  TMP_DIR="$XDG_RUNTIME_DIR"
-fi
-echo "$PARSED" > "$CACHE_FILE"
+# Ghi an toàn vào file cache (atomic via tmp file cùng thư mục)
+printf '%s\n' "$PARSED" > "$CACHE_FILE.tmp.$$"
+mv -f "$CACHE_FILE.tmp.$$" "$CACHE_FILE"
 
 # Gửi tín hiệu Signal 14 (SIGRTMIN+14) làm mới block thời tiết trên dwmblocks tức thì
-PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/dwmblocks.pid"
+if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+  PID_FILE="$XDG_RUNTIME_DIR/dwmblocks/dwmblocks.pid"
+else
+  PID_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/ka/dwmblocks.pid"
+fi
 if [[ -f "$PID_FILE" ]]; then
   pid="$(cat "$PID_FILE" 2>/dev/null || true)"
   if [[ -n "$pid" && "$pid" -gt 0 ]]; then

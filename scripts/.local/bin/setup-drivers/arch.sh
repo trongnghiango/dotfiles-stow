@@ -5,14 +5,11 @@
 # Thuộc kiến trúc: Omarchy-X11 Layered Profile
 # ==============================================================================
 
-if ! type -t log_info &>/dev/null; then
-  log_info()    { echo -e "\033[0;34m[INFO]\033[0m    $1"; }
-  log_success() { echo -e "\033[0;32m[OK]\033[0m      $1"; }
-  log_warn()    { echo -e "\033[1;33m[WARN]\033[0m    $1"; }
-  log_error()   { echo -e "\033[0;31m[ERROR]\033[0m   $1" >&2; }
-  log_step()    { echo -e "\n\033[0;36m\033[1m▸ $1\033[0m"; }
-  log_dim()     { echo -e "\033[2m  $1\033[0m"; }
-fi
+# Shared helpers (logging contract, CSV parser) — single source of truth.
+_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+. "$_LIB_DIR/lib.sh"
+_PKG_ROOT="${DOTFILES_DIR:-$(cd "$_LIB_DIR/../../.." && pwd)}"
 
 arch_get_aur_helper() {
   if command -v yay &>/dev/null; then
@@ -46,22 +43,8 @@ arch_get_aur_helper() {
 
 arch_setup_suckless_deps() {
   log_step "Kiểm tra thư viện phát triển (headers) để biên dịch Suckless trên Arch..."
-  local build_pkgs=(
-    base-devel
-    pkgconf
-    libx11
-    libxinerama
-    libxft
-    imlib2
-    libxcb
-    harfbuzz
-    fontconfig
-    libxrender
-    libxext
-    alsa-lib
-    libxfixes
-    gtk3
-  )
+  local build_pkgs=()
+  mapfile -t build_pkgs < <(csv_pkgs_by_tag "$_PKG_ROOT/pkgs/arch.csv" B)
 
   local missing_build=()
   for pkg in "${build_pkgs[@]}"; do
@@ -126,13 +109,8 @@ arch_setup_pkgs() {
   local pacman_pkgs=()
   local aur_pkgs=()
 
-  local old_ifs="$IFS"
-  while IFS=, read -r tag name tier deps purpose || [ -n "$name" ]; do
-    [[ -z "$name" || "$tag" =~ ^# ]] && continue
-    tag="${tag// /}"
-    name="${name// /}"
-    tier="${tier// /}"
-    deps="${deps// /}"
+  while IFS=$'\t' read -r tag name tier deps purpose; do
+    [ -z "$name" ] && continue
 
     local match=false
     if [ "$target" = "all" ]; then
@@ -177,12 +155,11 @@ arch_setup_pkgs() {
     [ "$match" = false ] && continue
 
     case "$tag" in
-      ""|"M") pacman_pkgs+=("$name") ;;
-      "A")    aur_pkgs+=("$name") ;;
-      "G")    ;;
+      ""|"M"|"B") pacman_pkgs+=("$name") ;;
+      "A")        aur_pkgs+=("$name") ;;
+      "G")        ;;
     esac
-  done < "$progs_file"
-  IFS="$old_ifs"
+  done < <(csv_rows "$progs_file")
 
   # 1. Gói pacman
   local missing=()

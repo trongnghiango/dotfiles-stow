@@ -1,16 +1,19 @@
 #include "main.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <signal.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
-static char g_pid_path[128] = {0};
+static char g_pid_path[256] = {0};
 
 static void remove_pid_file(void) {
     if (g_pid_path[0]) {
@@ -18,19 +21,88 @@ static void remove_pid_file(void) {
     }
 }
 
-static void create_pid_file(void) {
-    const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
-    if (runtime_dir && runtime_dir[0]) {
-        snprintf(g_pid_path, sizeof(g_pid_path), "%s/dwmblocks.pid", runtime_dir);
-    } else {
-        snprintf(g_pid_path, sizeof(g_pid_path), "/tmp/dwmblocks-%d.pid", getuid());
+/* mkdir -p: create every missing parent (XDG_STATE_HOME may not exist). */
+static int mkdir_p(const char *path) {
+    char tmp[256];
+    size_t len = strlen(path);
+
+    if (len == 0 || len >= sizeof(tmp)) {
+        return -1;
+    }
+    memcpy(tmp, path, len + 1);
+
+    for (char *p = tmp + 1; *p; ++p) {
+        if (*p != '/') {
+            continue;
+        }
+        *p = '\0';
+        if (mkdir(tmp, 0700) != 0 && errno != EEXIST) {
+            return -1;
+        }
+        *p = '/';
     }
 
-    FILE *f = fopen(g_pid_path, "w");
+    if (mkdir(tmp, 0700) != 0 && errno != EEXIST) {
+        return -1;
+    }
+
+    return 0;
+}
+
+/* State directory shared with dwm (bar_dwmblocks) and ka-pop: never /tmp. */
+static int resolve_state_dir(char *out, size_t len) {
+    const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
+    const char *state_home = getenv("XDG_STATE_HOME");
+    const char *home = getenv("HOME");
+    int n;
+
+    if (runtime_dir && runtime_dir[0]) {
+        n = snprintf(out, len, "%s/dwmblocks", runtime_dir);
+    } else if (state_home && state_home[0]) {
+        n = snprintf(out, len, "%s/ka", state_home);
+    } else if (home && home[0]) {
+        n = snprintf(out, len, "%s/.local/state/ka", home);
+    } else {
+        return -1;
+    }
+    if (n < 0 || (size_t)n >= len) {
+        return -1;
+    }
+
+    if (mkdir_p(out) != 0) {
+        return -1;
+    }
+
+    return 0;
+}
+
+static void create_pid_file(void) {
+    char dir[224];
+
+    if (resolve_state_dir(dir, sizeof(dir)) != 0) {
+        return;
+    }
+    if (snprintf(g_pid_path, sizeof(g_pid_path), "%s/dwmblocks.pid", dir)
+        >= (int)sizeof(g_pid_path)) {
+        g_pid_path[0] = '\0';
+        return;
+    }
+
+    int fd = open(g_pid_path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
+    if (fd < 0) {
+        g_pid_path[0] = '\0';
+        return;
+    }
+
+    FILE *f = fdopen(fd, "w");
     if (f) {
         fprintf(f, "%d\n", getpid());
         fclose(f);
         atexit(remove_pid_file);
+    } else {
+        close(fd);
+        unlink(g_pid_path);
+        g_pid_path[0] = '\0';
     }
 }
 

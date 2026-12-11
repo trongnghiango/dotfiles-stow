@@ -6,6 +6,9 @@
 # if a music file or pdf, it will download,
 # otherwise it opens link in browser.
 
+TMP_DIR="${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ka}"
+mkdir -p -m 700 "$TMP_DIR" 2>/dev/null || true
+
 if [ -z "$1" ]; then
 	url="$(xclip -o)"
 else
@@ -16,10 +19,10 @@ case "$url" in
 	*mkv|*webm|*mp4|*youtube.com/watch*|*youtube.com/playlist*|*youtube.com/shorts*|*youtu.be*|*hooktube.com*|*bitchute.com*|*odysee.com*)
 		setsid -f mpv -quiet "$url" >/dev/null 2>&1 ;;
 	*png|*jpg|*jpe|*jpeg|*gif|*webp)
-		tmp_img="$(mktemp -p "${XDG_RUNTIME_DIR:-/tmp}" link-XXXXXX.png)"
+		tmp_img="$(mktemp -p "$TMP_DIR" link-XXXXXX.png)"
 		curl -sL "$url" > "$tmp_img" && nsxiv -a "$tmp_img" >/dev/null 2>&1 & ;;
 	*pdf|*cbz|*cbr)
-		tmp_pdf="$(mktemp -p "${XDG_RUNTIME_DIR:-/tmp}" link-XXXXXX.pdf)"
+		tmp_pdf="$(mktemp -p "$TMP_DIR" link-XXXXXX.pdf)"
 		curl -sL "$url" > "$tmp_pdf" && zathura "$tmp_pdf" >/dev/null 2>&1 & ;;
 	*mp3|*flac|*opus|*mp3?source*)
 		(cd "${XDG_DOWNLOAD_DIR:-$HOME/Downloads}" && curl -sLO "$url" && notify-send "🎵 Audio" "Đã tải: $(basename "$url")") >/dev/null 2>&1 & ;;

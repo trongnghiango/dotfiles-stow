@@ -57,19 +57,26 @@ static int handle_x_io_error(Display *dpy) {
 static void init_paths(void) {
     const char *xdg_cache = getenv("XDG_CACHE_HOME");
     const char *home = getenv("HOME");
+    const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
 
     if (xdg_cache && xdg_cache[0]) {
         snprintf(g_cache_dir, sizeof(g_cache_dir), "%s/ka-clip", xdg_cache);
     } else if (home && home[0]) {
         snprintf(g_cache_dir, sizeof(g_cache_dir), "%s/.cache/ka-clip", home);
+    } else if (runtime_dir && runtime_dir[0]) {
+        snprintf(g_cache_dir, sizeof(g_cache_dir), "%s/ka-clip", runtime_dir);
     } else {
-        snprintf(g_cache_dir, sizeof(g_cache_dir), "/tmp/ka-clip-%d", getuid());
+        fprintf(stderr, "ka-clipd: no cache directory (set XDG_CACHE_HOME or HOME)\n");
+        exit(1);
     }
 
     snprintf(g_entries_dir, sizeof(g_entries_dir), "%s/entries", g_cache_dir);
     snprintf(g_history_file, sizeof(g_history_file), "%s/history.json", g_cache_dir);
 
-    mkdir(g_cache_dir, 0700);
+    if (mkdir(g_cache_dir, 0700) != 0 && errno != EEXIST) {
+        fprintf(stderr, "ka-clipd: cannot create %s: %s\n", g_cache_dir, strerror(errno));
+        exit(1);
+    }
     mkdir(g_entries_dir, 0700);
 }
 
@@ -188,11 +195,11 @@ static void add_clip_entry(const char *type, const char *summary,
     snprintf(id_str, sizeof(id_str), "%ld_%s", (long)now, g_last_hash);
 
     char *esc_summary = escape_json(summary ? summary : "", 96);
-    char *esc_file = escape_json(file_path ? file_path : "", sizeof(id_str) + 256);
+    char *esc_file = escape_json(file_path ? file_path : "", 160);
 
     /* Construct lightweight metadata JSON object (< 1KB) */
     char new_obj[1024];
-    snprintf(new_obj, sizeof(new_obj),
+    int obj_len = snprintf(new_obj, sizeof(new_obj),
         "  {\n"
         "    \"id\": \"%s\",\n"
         "    \"type\": \"%s\",\n"
@@ -212,6 +219,10 @@ static void add_clip_entry(const char *type, const char *summary,
 
     free(esc_summary);
     free(esc_file);
+
+    /* A truncated object would corrupt history.json on the next rewrite. */
+    if (obj_len < 0 || (size_t)obj_len >= sizeof(new_obj))
+        return;
 
     /* Read existing history.json */
     char *existing_buf = NULL;

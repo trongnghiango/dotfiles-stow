@@ -6,14 +6,11 @@
 # ==============================================================================
 
 # Đảm bảo hàm log khả dụng nếu driver được chạy độc lập
-if ! type -t log_info &>/dev/null; then
-  log_info()    { echo -e "\033[0;34m[INFO]\033[0m    $1"; }
-  log_success() { echo -e "\033[0;32m[OK]\033[0m      $1"; }
-  log_warn()    { echo -e "\033[1;33m[WARN]\033[0m    $1"; }
-  log_error()   { echo -e "\033[0;31m[ERROR]\033[0m   $1" >&2; }
-  log_step()    { echo -e "\n\033[0;36m\033[1m▸ $1\033[0m"; }
-  log_dim()     { echo -e "\033[2m  $1\033[0m"; }
-fi
+# Shared helpers (logging contract, CSV parser) — single source of truth.
+_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+. "$_LIB_DIR/lib.sh"
+_PKG_ROOT="${DOTFILES_DIR:-$(cd "$_LIB_DIR/../../.." && pwd)}"
 
 # Kiểm tra xem gói apt đã được cài đặt chưa
 is_deb_pkg_installed() {
@@ -70,16 +67,8 @@ debian_setup_pkgs() {
 
   local apt_pkgs=()
   local external_pkgs=()
-  local old_ifs="$IFS"
-
-  while IFS=',' read -r tag name tier deps purpose || [ -n "$name" ]; do
-    [[ "$tag" =~ ^[[:space:]]*# ]] && continue
+  while IFS=$'\t' read -r tag name tier deps purpose; do
     [ -z "$name" ] && continue
-
-    tag="$(echo "$tag" | tr -d '[:space:]')"
-    name="$(echo "$name" | tr -d '[:space:]')"
-    tier="$(echo "$tier" | tr -d '[:space:]')"
-    deps="$(echo "$deps" | tr -d '[:space:]')"
 
     local match=false
     if [ "$target" = "all" ]; then
@@ -127,8 +116,7 @@ debian_setup_pkgs() {
       ""|"M"|"B") apt_pkgs+=("$name") ;;
       "E")        external_pkgs+=("$name") ;;
     esac
-  done < "$csv_file"
-  IFS="$old_ifs"
+  done < <(csv_rows "$csv_file")
 
   # Kiểm tra các gói apt còn thiếu
   local missing_apt=()
@@ -207,24 +195,8 @@ debian_setup_symlinks() {
 # ------------------------------------------------------------------------------
 debian_setup_suckless_deps() {
   log_step "Kiểm tra thư viện phát triển (headers) để biên dịch Suckless trên Debian..."
-  local build_pkgs=(
-    build-essential
-    pkg-config
-    libx11-dev
-    libx11-xcb-dev
-    libxinerama-dev
-    libxft-dev
-    libimlib2-dev
-    libxcb1-dev
-    libxcb-res0-dev
-    libharfbuzz-dev
-    libfontconfig1-dev
-    libxrender-dev
-    libxext-dev
-    libasound2-dev
-    libxfixes-dev
-    libgtk-3-dev
-  )
+  local build_pkgs=()
+  mapfile -t build_pkgs < <(csv_pkgs_by_tag "$_PKG_ROOT/pkgs/debian.csv" B)
 
   local missing_build=()
   for pkg in "${build_pkgs[@]}"; do

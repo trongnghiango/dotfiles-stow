@@ -1,5 +1,5 @@
 #TAG,NAME,TIER,DEPS,PURPOSE
-,build-essential,1,base,"Essential compilation tools (gcc, g++, make)."
+B,build-essential,1,base,"Essential compilation tools (gcc, g++, make)."
 ,direnv,1,base,Environment switcher loaded in env.zsh.
 ,efibootmgr,1,base,Manipulates EFI Boot Manager variables.
 ,grub-efi-amd64,1,base,GNU GRUB bootloader for UEFI.
@@ -11,7 +11,9 @@
 ,sudo,1,base,Users to run programs with security privileges.
 ,systemd-zram-generator,1,base,Manages zram swap devices automatically.
 ,dunst,2,x11,Suckless notification daemon; paired with libnotify.
+,ffmpeg,2,x11,Command-line encoder used by record for screen capture and thumbnails.
 ,fontconfig,2,dwm+st,Library for configuring and customizing font access.
+B,pkg-config,2,dwm,pkg-config dependency resolver used by the suckless Makefiles.
 B,libfontconfig1-dev,2,dwm+st,Development files for fontconfig.
 B,libharfbuzz-dev,2,st,OpenType text shaping engine required to compile st with ligatures support.
 B,libimlib2-dev,2,dwm,Image loading and rendering library for DWM icon and tag preview.
@@ -33,11 +35,13 @@ B,libgtk-3-dev,2,dwm,GTK3 development headers (required for ka-pop).
 ,rofi,2,x11,"Window switcher, application launcher and dmenu replacement."
 ,suckless-tools,2,x11,Basic suckless utilities.
 ,unclutter,2,x11,Hides an inactive mouse cursor after a few seconds.
+,xcape,2,x11,Maps Super to Escape on tap (remaps script).
 ,xclip,2,x11,For copying and pasting from the command line.
 ,xdotool,2,x11,Window action utilities on the command line (used in DWM scripts).
 ,xserver-xorg,2,x11,Graphical Xorg server.
 ,x11-xkb-utils,2,x11,Keyboard layout configuration utility (setxkbmap).
 ,xinit,2,x11,Starts the graphical server.
+,xinput,2,x11,Configures input devices from the CLI (touchpad-toggle).
 ,x11-utils,2,x11,X11 utilities (xprop, xwininfo).
 ,x11-xserver-utils,2,x11,X server utilities (xrandr, xset, xsetroot).
 ,xwallpaper,2,x11,Sets the wallpaper via setbg script.
@@ -80,6 +84,7 @@ E,starship,5,zsh,"Cross-shell prompt (via official installer)."
 ,pulsemixer,6,dwmblocks,CLI audio mixer for volume control.
 ,wireplumber,6,pipewire,Audio session manager for Pipewire.
 E,brave-browser,7,browser,Default web browser (via Brave official apt repo).
+,firefox-esr,7,browser,Fallback web browser referenced by the thinkpad-x230 profile.
 ,curl,7,net,Transfers HTTP payload on CLI.
 ,dnsmasq,7,net,Configures local DNS proxy cache.
 ,s-tui,7,system,Monitors CPU temp and performs stress testing.

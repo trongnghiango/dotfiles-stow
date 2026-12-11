@@ -41,7 +41,7 @@ if [ -f "$THEME_CURRENT" ]; then
 fi
 
 # Nạp Hardware Profile (Laptop / Desktop / ThinkPad)
-HW_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hardware/current.conf"
+HW_CONF="${XDG_STATE_HOME:-$HOME/.local/state}/ka/hardware.conf"
 if [ -f "$HW_CONF" ]; then
   . "$HW_CONF"
   [ -n "$MESA_LOADER_DRIVER_OVERRIDE" ] && export MESA_LOADER_DRIVER_OVERRIDE
@@ -113,7 +113,7 @@ fi
 # ==============================================================================
 # 4. NẠP CẤU HÌNH THEO TỪNG HỆ ĐIỀU HÀNH (ARCH / DEBIAN / VOID)
 # ==============================================================================
-if [ "${AUDIO_BACKEND:-pipewire}" = "pipewire" ] && [ -f /etc/os-release ]; then
+if [ -f /etc/os-release ]; then
   # Trích xuất ID và ID_LIKE hệ điều hành (ví dụ: arch, debian, void)
   OS=$(. /etc/os-release && echo "$ID")
   OS_LIKE=$(. /etc/os-release && echo "$ID_LIKE")

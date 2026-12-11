@@ -1,0 +1,5 @@
+#!/bin/sh
+# Tracked pre-commit gate: syntax, safety rules, stow dry-run, doc references.
+# Full verification (C build included) is `scripts/.local/bin/ka-verify`.
+set -e
+exec "$(git rev-parse --show-toplevel)/scripts/.local/bin/ka-verify" --fast

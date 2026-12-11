@@ -23,10 +23,10 @@ AUTO_CONFIRM=false
 DRY_RUN=false
 
 # --------------------------- HÀM TIỆN ÍCH & LOG ------------------------------
-log_info()  { echo -e "$(date '+%H:%M:%S') \e[1;32m[INFO]\e[0m  $*"; }
-log_warn()  { echo -e "$(date '+%H:%M:%S') \e[1;33m[WARN]\e[0m  $*"; }
-log_error() { echo -e "$(date '+%H:%M:%S') \e[1;31m[ERROR]\e[0m $*" >&2; exit 1; }
-step()      { echo -e "\n\e[1;34m>>> $*\e[0m"; }
+# Shared helpers (logging, disk guard, CSV parser) — single source of truth.
+_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scripts/.local/bin/setup-drivers/lib.sh"
+[ -f "$_LIB" ] || { echo "install_debian.sh: missing $_LIB" >&2; exit 1; }
+. "$_LIB"
 
 usage() {
     cat <<EOF
@@ -73,52 +73,52 @@ EOF
 while [ $# -gt 0 ]; do
     case "$1" in
         -d|--disk)
-            [ $# -ge 2 ] || log_error "Thiếu giá trị cho tham số $1"
+            [ $# -ge 2 ] || die "Thiếu giá trị cho tham số $1"
             DISK="$2"; shift 2 ;;
         --disk=*)
             DISK="${1#*=}"; shift ;;
         -u|--user)
-            [ $# -ge 2 ] || log_error "Thiếu giá trị cho tham số $1"
+            [ $# -ge 2 ] || die "Thiếu giá trị cho tham số $1"
             USER_NAME="$2"; shift 2 ;;
         --user=*)
             USER_NAME="${1#*=}"; shift ;;
         -p|--password)
-            [ $# -ge 2 ] || log_error "Thiếu giá trị cho tham số $1"
+            [ $# -ge 2 ] || die "Thiếu giá trị cho tham số $1"
             USER_PASS="$2"; shift 2 ;;
         --password=*)
             USER_PASS="${1#*=}"; shift ;;
         -n|--hostname)
-            [ $# -ge 2 ] || log_error "Thiếu giá trị cho tham số $1"
+            [ $# -ge 2 ] || die "Thiếu giá trị cho tham số $1"
             HOSTNAME="$2"; shift 2 ;;
         --hostname=*)
             HOSTNAME="${1#*=}"; shift ;;
         -s|--swap)
-            [ $# -ge 2 ] || log_error "Thiếu giá trị cho tham số $1"
+            [ $# -ge 2 ] || die "Thiếu giá trị cho tham số $1"
             SWAP_SIZE="$2"; shift 2 ;;
         --swap=*)
             SWAP_SIZE="${1#*=}"; shift ;;
         --suite)
-            [ $# -ge 2 ] || log_error "Thiếu giá trị cho tham số $1"
+            [ $# -ge 2 ] || die "Thiếu giá trị cho tham số $1"
             SUITE="$2"; shift 2 ;;
         --suite=*)
             SUITE="${1#*=}"; shift ;;
         -m|--mirror)
-            [ $# -ge 2 ] || log_error "Thiếu giá trị cho tham số $1"
+            [ $# -ge 2 ] || die "Thiếu giá trị cho tham số $1"
             MIRROR="$2"; shift 2 ;;
         --mirror=*)
             MIRROR="${1#*=}"; shift ;;
         -t|--timezone)
-            [ $# -ge 2 ] || log_error "Thiếu giá trị cho tham số $1"
+            [ $# -ge 2 ] || die "Thiếu giá trị cho tham số $1"
             TIMEZONE="$2"; shift 2 ;;
         --timezone=*)
             TIMEZONE="${1#*=}"; shift ;;
         -r|--dotfiles)
-            [ $# -ge 2 ] || log_error "Thiếu giá trị cho tham số $1"
+            [ $# -ge 2 ] || die "Thiếu giá trị cho tham số $1"
             DOTFILES_REPO="$2"; shift 2 ;;
         --dotfiles=*)
             DOTFILES_REPO="${1#*=}"; shift ;;
         -b|--branch)
-            [ $# -ge 2 ] || log_error "Thiếu giá trị cho tham số $1"
+            [ $# -ge 2 ] || die "Thiếu giá trị cho tham số $1"
             DOTFILES_BRANCH="$2"; shift 2 ;;
         --branch=*)
             DOTFILES_BRANCH="${1#*=}"; shift ;;
@@ -131,52 +131,26 @@ while [ $# -gt 0 ]; do
         --)
             shift; break ;;
         -*)
-            log_error "Tham số không hợp lệ: $1. Dùng $0 --help để xem hướng dẫn." ;;
+            die "Tham số không hợp lệ: $1. Dùng $0 --help để xem hướng dẫn." ;;
         *)
-            log_error "Tham số không xác định: $1" ;;
+            die "Tham số không xác định: $1" ;;
     esac
 done
 
 # --------------------------- KIỂM TRA ĐIỀU KIỆN -------------------------------
 if [ -z "$DISK" ]; then
-    log_error "Chưa chỉ định ổ đĩa! Vui lòng thêm tham số --disk <tên_ổ_đĩa> (hoặc chạy $0 --help)"
+    die "Chưa chỉ định ổ đĩa! Vui lòng thêm tham số --disk <tên_ổ_đĩa> (hoặc chạy $0 --help)"
 fi
 
 if [ "$EUID" -ne 0 ]; then
-    log_error "Vui lòng chạy script với quyền root (sudo)."
+    die "Vui lòng chạy script với quyền root (sudo)."
 fi
 
 if [ ! -d "/sys/firmware/efi" ]; then
-    log_error "Hệ thống đang boot ở chế độ BIOS/Legacy. Script này bắt buộc chuẩn UEFI."
+    die "Hệ thống đang boot ở chế độ BIOS/Legacy. Script này bắt buộc chuẩn UEFI."
 fi
 
-if [ ! -b "$DISK" ]; then
-    log_error "Ổ đĩa '$DISK' không tồn tại trên hệ thống!"
-fi
-
-# Ngăn chặn chọn nhầm ổ đĩa đang chứa Root hệ thống hiện tại
-CURRENT_ROOT_SRC=$(findmnt -n -o SOURCE / 2>/dev/null || true)
-if [ -n "$CURRENT_ROOT_SRC" ]; then
-    CURRENT_ROOT_DISK=$(lsblk -nrpo PKNAME "$CURRENT_ROOT_SRC" 2>/dev/null || true)
-    [ -z "$CURRENT_ROOT_DISK" ] && CURRENT_ROOT_DISK="$CURRENT_ROOT_SRC"
-    if [ "$DISK" = "$CURRENT_ROOT_DISK" ] || [ "$DISK" = "$CURRENT_ROOT_SRC" ]; then
-        log_error "Ổ đĩa '$DISK' đang chứa hệ điều hành đang chạy (root /)! Để đảm bảo an toàn, không thể cài đè lên chính nó."
-    fi
-fi
-
-# Ngăn chặn chọn nhầm thiết bị Live USB/CD đang khởi động
-for live_mp in /run/live/medium /cdrom /run/archiso/bootmnt /run/initramfs/live; do
-    if mountpoint -q "$live_mp" 2>/dev/null; then
-        LIVE_SRC=$(findmnt -n -o SOURCE "$live_mp" 2>/dev/null || true)
-        if [ -n "$LIVE_SRC" ]; then
-            LIVE_DISK=$(lsblk -nrpo PKNAME "$LIVE_SRC" 2>/dev/null || true)
-            [ -z "$LIVE_DISK" ] && LIVE_DISK="$LIVE_SRC"
-            if [ "$DISK" = "$LIVE_DISK" ] || [ "$DISK" = "$LIVE_SRC" ]; then
-                log_error "Ổ đĩa '$DISK' là thiết bị Live USB/CD đang khởi động! Không thể chọn làm đích cài đặt."
-            fi
-        fi
-    fi
-done
+guard_install_target "$DISK"
 
 # Chuẩn hóa và tính toán dung lượng phân vùng Swap (hỗ trợ G/g, M/m, hoặc 0)
 SWAP_MIB=0
@@ -192,28 +166,7 @@ if [ "$SWAP_SIZE" != "0" ]; then
             SWAP_MIB=$SWAP_SIZE
         fi
     else
-        log_error "Định dạng swap không hợp lệ: '$SWAP_SIZE'. Ví dụ hợp lệ: 4G, 2048M, 0"
-    fi
-fi
-
-# Tự động cài đặt công cụ cần thiết trên Live ISO nếu thiếu
-REQUIRED_HOST_TOOLS=(debootstrap parted mkfs.vfat mkfs.ext4)
-MISSING_TOOLS=()
-for tool in "${REQUIRED_HOST_TOOLS[@]}"; do
-    if ! command -v "$tool" &>/dev/null; then
-        MISSING_TOOLS+=("$tool")
-    fi
-done
-
-if [ ${#MISSING_TOOLS[@]} -gt 0 ]; then
-    log_warn "Thiếu các công cụ môi trường Live: ${MISSING_TOOLS[*]}"
-    if command -v apt-get &>/dev/null; then
-        log_info "Đang tự động cài đặt công cụ qua apt-get..."
-        apt-get update -y
-        apt-get install -y debootstrap parted dosfstools e2fsprogs arch-install-scripts || \
-        apt-get install -y debootstrap parted dosfstools e2fsprogs
-    else
-        log_error "Vui lòng cài đặt các công cụ thiếu (${MISSING_TOOLS[*]}) trước khi chạy script."
+        die "Định dạng swap không hợp lệ: '$SWAP_SIZE'. Ví dụ hợp lệ: 4G, 2048M, 0"
     fi
 fi
 
@@ -235,6 +188,28 @@ if [ "$DRY_RUN" = true ]; then
     log_info "[DRY-RUN] Kiểm tra điều kiện an toàn và cú pháp hoàn tất! Không có thay đổi nào được ghi lên đĩa."
     exit 0
 fi
+
+# Tự động cài đặt công cụ cần thiết trên Live ISO nếu thiếu
+REQUIRED_HOST_TOOLS=(debootstrap parted mkfs.vfat mkfs.ext4)
+MISSING_TOOLS=()
+for tool in "${REQUIRED_HOST_TOOLS[@]}"; do
+    if ! command -v "$tool" &>/dev/null; then
+        MISSING_TOOLS+=("$tool")
+    fi
+done
+
+if [ ${#MISSING_TOOLS[@]} -gt 0 ]; then
+    log_warn "Thiếu các công cụ môi trường Live: ${MISSING_TOOLS[*]}"
+    if command -v apt-get &>/dev/null; then
+        log_info "Đang tự động cài đặt công cụ qua apt-get..."
+        apt-get update -y
+        apt-get install -y debootstrap parted dosfstools e2fsprogs arch-install-scripts || \
+        apt-get install -y debootstrap parted dosfstools e2fsprogs
+    else
+        die "Vui lòng cài đặt các công cụ thiếu (${MISSING_TOOLS[*]}) trước khi chạy script."
+    fi
+fi
+
 
 if [ "$AUTO_CONFIRM" = false ]; then
     echo -e "\e[1;33m[CẢNH BÁO]\e[0m Toàn bộ dữ liệu trên \e[1;31m$DISK\e[0m sẽ bị XÓA HOÀN TOÀN!"
@@ -341,7 +316,7 @@ for _ in {1..5}; do
 done
 
 if [ ! -b "$PART_BOOT" ] || [ ! -b "$PART_ROOT" ]; then
-    log_error "Phân vùng không sẵn sàng: $PART_BOOT hoặc $PART_ROOT"
+    die "Phân vùng không sẵn sàng: $PART_BOOT hoặc $PART_ROOT"
 fi
 
 wipefs -af "$PART_BOOT" 2>/dev/null || true

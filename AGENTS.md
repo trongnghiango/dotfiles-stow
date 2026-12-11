@@ -18,16 +18,16 @@ Hệ thống được tổ chức thành 24 gói GNU Stow triển khai liên k�
              [ exec startx "$XINITRC" ]
                        │
      [ x11/.config/x11/xinitrc (Session Initializer) ]
-        ├── D-Bus session bus (xinitrc:13-21)
-        ├── Hardware driver overrides (xinitrc:47-53)
-        ├── Xresources merge via xrdb (xinitrc:68-71)
-        ├── Polkit agent & Keyring (xinitrc:76-96)
-        ├── Audio stack: PipeWire hoặc ALSA theo AUDIO_BACKEND (xinitrc:101-117)
+        ├── D-Bus session bus (xinitrc:17-24)
+        ├── Hardware driver overrides (xinitrc:44-50)
+        ├── Xresources merge via xrdb (xinitrc:84-87)
+        ├── Polkit agent & Keyring (xinitrc:92-111)
+        ├── Audio stack: PipeWire hoặc ALSA theo AUDIO_BACKEND (xinitrc:116-131)
         ├── Session daemons (dunst, picom, fcitx5, udiskie, etc.)
         ├── remaps & (cấu hình tốc độ phím, Super/Escape tap)
         ├── ka-clipd & (Daemon Clipboard Native C qua XFixes)
         ├── dwmblocks & (Daemon thanh trạng thái)
-        └── exec dwm (xinitrc:166)
+        └── dwm chạy foreground, không exec (xinitrc:192)
 ```
 
 ---
@@ -37,16 +37,16 @@ Hệ thống được tổ chức thành 24 gói GNU Stow triển khai liên k�
 ### Khối hiển thị thực tế trong `suckless/.local/src/dwmblocks/config.h`
 Mã nguồn `dwmblocks` được biên dịch từ `config.h` (X-Macro `BLOCKS(X)`), gồm **10 blocks** in-process:
 
-1. **`ka-clock`** (`native_blocks.c:283`, interval: 60s, signal: 1): In-process C, gọi hàm `time()` và `localtime()` (0 fork).
-2. **`ka-forecast`** (`native_blocks.c:367`, interval: 1800s, signal: 14): In-process C, đọc tệp bộ nhớ đệm `~/.cache/weatherreport` (0 fork, 0 subshell).
-3. **`sb-record`** (`native_blocks.c:454`, interval: 0s, signal: 9): In-process C, kiểm tra file PID `$XDG_RUNTIME_DIR/record/omarecord.pid` (0 fork).
-4. **`ka-volume`** (`native_blocks.c:298`, interval: 60s, signal: 11): In-process C, đọc giá trị phần cứng trực tiếp qua ALSA API (`libasound`, `snd_mixer_selem_get_playback_volume`) (0 fork). Hỗ trợ cả PipeWire (`wpctl`) lẫn ALSA (`amixer`).
-5. **`ka-battery`** (`native_blocks.c:140`, interval: 60s, signal: 30): In-process C, đọc trạng thái từ `/sys/class/power_supply` (0 fork).
-6. **`ka-network`** (`native_blocks.c:206`, interval: 10s, signal: 4): In-process C, đọc `/proc/net/wireless` và `/sys/class/net` (0 fork).
+1. **`ka-clock`** (`native_blocks.c:359`, interval: 60s, signal: 1): In-process C, gọi hàm `time()` và `localtime()` (0 fork).
+2. **`ka-forecast`** (`native_blocks.c:464`, interval: 1800s, signal: 14): In-process C, đọc tệp bộ nhớ đệm `~/.cache/ka/weatherreport` (0 fork, 0 subshell).
+3. **`sb-record`** (`native_blocks.c:574`, interval: 0s, signal: 9): In-process C, kiểm tra file PID `$XDG_RUNTIME_DIR/ka/record/omarecord.pid` (0 fork).
+4. **`ka-volume`** (`native_blocks.c:374`, interval: 60s, signal: 11): In-process C, đọc giá trị phần cứng trực tiếp qua ALSA API (`libasound`, `snd_mixer_selem_get_playback_volume`) (0 fork). Hỗ trợ cả PipeWire (`wpctl`) lẫn ALSA (`amixer`).
+5. **`ka-battery`** (`native_blocks.c:165`, interval: 60s, signal: 30): In-process C, đọc trạng thái từ `/sys/class/power_supply` (0 fork).
+6. **`ka-network`** (`native_blocks.c:231`, interval: 10s, signal: 4): In-process C, đọc `/proc/net/wireless` và `/sys/class/net` (0 fork).
 7. **`ka-bluetooth`** (`native_blocks.c:308`, interval: 10s, signal: 7): In-process C, đọc trạng thái kết nối & rfkill trực tiếp từ sysfs `/sys/class/bluetooth/hci0` (0 fork, < 0.02ms).
-8. **`ka-cpu`** (`native_blocks.c:76`, interval: 5s, signal: 15): In-process C, đọc vi sai hai lần từ `/proc/stat` (0 fork, 0 sleep).
-9. **`ka-memory`** (`native_blocks.c:126`, interval: 10s, signal: 10): In-process C, đọc trực tiếp `/proc/meminfo` (0 fork, 0 subshell).
-10. **`sb-notify`** (`native_blocks.c:414`, interval: 0s, signal: 8): **Thuần hướng sự kiện (interval = 0)**. Chỉ cập nhật khi nhận tín hiệu `SIGRTMIN+8` từ Dunst, loại bỏ hoàn toàn việc fork định kỳ khi hệ thống idle.
+8. **`ka-cpu`** (`native_blocks.c:77`, interval: 5s, signal: 15): In-process C, đọc vi sai hai lần từ `/proc/stat` (0 fork, 0 sleep).
+9. **`ka-memory`** (`native_blocks.c:127`, interval: 10s, signal: 10): In-process C, đọc trực tiếp `/proc/meminfo` (0 fork, 0 subshell).
+10. **`sb-notify`** (`native_blocks.c:534`, interval: 0s, signal: 8): **Thuần hướng sự kiện (interval = 0)**. Chỉ cập nhật khi nhận tín hiệu `SIGRTMIN+8` từ Dunst, loại bỏ hoàn toàn việc fork định kỳ khi hệ thống idle.
 
 ### Cơ chế Hình học Khối, Hover Underline & Đồng bộ Dropdown (DWM 6.8)
 1. **Phân tích hình học khối thống nhất (`parse_status_blocks`)**:

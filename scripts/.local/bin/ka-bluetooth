@@ -27,8 +27,12 @@ notify() {
 }
 
 signal_dwmblocks() {
-  local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-  local pid_file="$runtime_dir/dwmblocks.pid"
+  local pid_file
+  if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+    pid_file="$XDG_RUNTIME_DIR/dwmblocks/dwmblocks.pid"
+  else
+    pid_file="${XDG_STATE_HOME:-$HOME/.local/state}/ka/dwmblocks.pid"
+  fi
   if [[ -f "$pid_file" ]]; then
     local pid
     pid=$(cat "$pid_file" 2>/dev/null || true)

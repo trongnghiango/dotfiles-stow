@@ -18,14 +18,18 @@ GtkWidget* build_forecast_window(void) {
     GtkWidget *main_box = NULL;
     GtkWidget *win = create_base_window("forecast", 380, &main_box);
 
+    const char *cache_home = getenv("XDG_CACHE_HOME");
     const char *home = getenv("HOME");
-    char cache_path[512];
-    snprintf(cache_path, sizeof(cache_path), "%s/.cache/weatherreport", home ? home : "/tmp");
-
-    FILE *f = fopen(cache_path, "r");
-    if (!f) {
-        f = fopen("/tmp/weatherreport", "r");
+    char cache_path[768];
+    if (cache_home && cache_home[0]) {
+        snprintf(cache_path, sizeof(cache_path), "%s/ka/weatherreport", cache_home);
+    } else if (home && home[0]) {
+        snprintf(cache_path, sizeof(cache_path), "%s/.cache/ka/weatherreport", home);
+    } else {
+        cache_path[0] = '\0';
     }
+
+    FILE *f = cache_path[0] ? fopen(cache_path, "r") : NULL;
 
     char city_str[64] = "Gò Vấp, TP.HCM";
     char temp_str[32] = "--°C";

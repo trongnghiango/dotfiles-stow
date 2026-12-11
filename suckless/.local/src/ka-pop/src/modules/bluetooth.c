@@ -63,14 +63,20 @@ static gboolean is_mac_with_dashes(const char *s) {
 /* Bắn tín hiệu SIGRTMIN+7 tới dwmblocks để cập nhật icon tức thì (< 10µs) */
 static void signal_dwmblocks_bluetooth(void) {
     const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
+    const char *state_home = getenv("XDG_STATE_HOME");
+    const char *home = getenv("HOME");
     char pid_file[128];
     if (runtime_dir && runtime_dir[0]) {
-        snprintf(pid_file, sizeof(pid_file), "%s/dwmblocks.pid", runtime_dir);
+        snprintf(pid_file, sizeof(pid_file), "%s/dwmblocks/dwmblocks.pid", runtime_dir);
+    } else if (state_home && state_home[0]) {
+        snprintf(pid_file, sizeof(pid_file), "%s/ka/dwmblocks.pid", state_home);
+    } else if (home && home[0]) {
+        snprintf(pid_file, sizeof(pid_file), "%s/.local/state/ka/dwmblocks.pid", home);
     } else {
-        snprintf(pid_file, sizeof(pid_file), "/tmp/dwmblocks-%d.pid", getuid());
+        pid_file[0] = '\0';
     }
 
-    FILE *f = fopen(pid_file, "r");
+    FILE *f = pid_file[0] ? fopen(pid_file, "r") : NULL;
     if (f) {
         pid_t pid = 0;
         if (fscanf(f, "%d", &pid) == 1 && pid > 0) {

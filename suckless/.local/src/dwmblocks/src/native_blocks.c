@@ -469,13 +469,20 @@ static void native_forecast(char *output, size_t max_len, uint8_t button) {
         spawn_cmd(args);
     }
 
+    const char *cache_home = getenv("XDG_CACHE_HOME");
     const char *home = getenv("HOME");
-    char cache_path[512];
-    snprintf(cache_path, sizeof(cache_path), "%s/.cache/weatherreport", home ? home : "/tmp");
+    char cache_path[768];
+    if (cache_home && cache_home[0]) {
+        snprintf(cache_path, sizeof(cache_path), "%s/ka/weatherreport", cache_home);
+    } else if (home && home[0]) {
+        snprintf(cache_path, sizeof(cache_path), "%s/.cache/ka/weatherreport", home);
+    } else {
+        cache_path[0] = '\0';
+    }
 
     /* Auto-fetch if cache is missing or older than 30 minutes (1800s) */
     struct stat st;
-    int cache_missing_or_stale = (stat(cache_path, &st) != 0 || (time(NULL) - st.st_mtime > 1800));
+    int cache_missing_or_stale = (cache_path[0] == '\0' || stat(cache_path, &st) != 0 || (time(NULL) - st.st_mtime > 1800));
     if (cache_missing_or_stale) {
         static time_t last_spawn = 0;
         time_t now = time(NULL);
@@ -486,10 +493,7 @@ static void native_forecast(char *output, size_t max_len, uint8_t button) {
         }
     }
 
-    FILE *f = fopen(cache_path, "r");
-    if (!f) {
-        f = fopen("/tmp/weatherreport", "r");
-    }
+    FILE *f = cache_path[0] ? fopen(cache_path, "r") : NULL;
     if (!f) {
         snprintf(output, max_len, "󰖕 --°C");
         return;
@@ -574,14 +578,20 @@ static void native_record(char *output, size_t max_len, uint8_t button) {
     }
 
     const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
-    char pid_file[512];
+    const char *state_home = getenv("XDG_STATE_HOME");
+    const char *home = getenv("HOME");
+    char pid_file[768];
     if (runtime_dir && runtime_dir[0]) {
-        snprintf(pid_file, sizeof(pid_file), "%s/record/omarecord.pid", runtime_dir);
+        snprintf(pid_file, sizeof(pid_file), "%s/ka/record/omarecord.pid", runtime_dir);
+    } else if (state_home && state_home[0]) {
+        snprintf(pid_file, sizeof(pid_file), "%s/ka/record/omarecord.pid", state_home);
+    } else if (home && home[0]) {
+        snprintf(pid_file, sizeof(pid_file), "%s/.local/state/ka/record/omarecord.pid", home);
     } else {
-        snprintf(pid_file, sizeof(pid_file), "/tmp/user-%d/record/omarecord.pid", getuid());
+        pid_file[0] = '\0';
     }
 
-    if (access(pid_file, F_OK) == 0) {
+    if (pid_file[0] && access(pid_file, F_OK) == 0) {
         snprintf(output, max_len, "^C1^🔴 REC^d^");
     } else {
         output[0] = '\0';

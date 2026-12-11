@@ -97,9 +97,11 @@ cmd_qr() {
   local qr_string="WIFI:S:$active_ssid;T:${sec:-WPA};P:${pass:-};;"
 
   if command -v qrencode >/dev/null 2>&1; then
-    rm -f "${XDG_RUNTIME_DIR:-/tmp}"/wifi-qr-*.png 2>/dev/null || true
+    local qr_dir="${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ka}"
+    mkdir -p -m 700 "$qr_dir" 2>/dev/null || true
+    rm -f "$qr_dir"/wifi-qr-*.png 2>/dev/null || true
     local tmp_qr
-    tmp_qr="$(mktemp -p "${XDG_RUNTIME_DIR:-/tmp}" wifi-qr-XXXXXX.png)"
+    tmp_qr="$(mktemp -p "$qr_dir" wifi-qr-XXXXXX.png)"
     qrencode -s 10 -m 2 -o "$tmp_qr" "$qr_string"
     if command -v nsxiv >/dev/null 2>&1; then
       ( nsxiv -b "$tmp_qr" >/dev/null 2>&1 && rm -f "$tmp_qr" ) &

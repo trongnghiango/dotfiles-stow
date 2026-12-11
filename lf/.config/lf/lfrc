@@ -464,4 +464,4 @@ map gw share_web
 # =========================================================
 # SHORTCUTS
 # =========================================================
-source ~/.config/lf/shortcutrc
+source ~/.local/state/ka/shortcuts/lf/shortcutrc

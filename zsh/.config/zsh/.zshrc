@@ -67,13 +67,17 @@ zstyle ':completion:*' menu select
 zmodload zsh/complist
 
 # Cache completion dump: only re-compile once every 24 hours
+zmodload zsh/stat 2>/dev/null
 _comp_dump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-${ZSH_VERSION}"
 mkdir -p "${_comp_dump:h}"
-if [[ -s "$_comp_dump" && (! -n "$_comp_dump"(#qN.md-1)) ]]; then
+_comp_mtime=$(zstat +mtime -- "$_comp_dump" 2>/dev/null || echo 0)
+_comp_mtime=${_comp_mtime:-0}
+if [[ -s "$_comp_dump" ]] && (( $(date +%s) - _comp_mtime < 86400 )); then
   compinit -C -d "$_comp_dump"
 else
   compinit -u -d "$_comp_dump"
 fi
+unset _comp_mtime
 _comp_options+=(globdots)   # Include hidden files in completion
 
 # ==============================================================================

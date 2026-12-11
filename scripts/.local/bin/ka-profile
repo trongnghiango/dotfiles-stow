@@ -7,7 +7,9 @@ set -euo pipefail
 
 HARDWARE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hardware"
 PROFILES_DIR="$HARDWARE_DIR/profiles"
-CURRENT_CONF="$HARDWARE_DIR/current.conf"
+# current.conf is runtime state: keep it out of the Stow tree.
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ka"
+CURRENT_CONF="$STATE_DIR/hardware.conf"
 
 BOLD="\033[1m"
 GREEN="\033[32m"
@@ -19,6 +21,7 @@ RESET="\033[0m"
 
 ensure_dirs() {
     mkdir -p "$PROFILES_DIR"
+    mkdir -p -m 700 "$STATE_DIR"
 }
 
 get_dmi_field() {

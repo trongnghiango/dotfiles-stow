@@ -5,14 +5,12 @@
 # Thuộc kiến trúc: Omarchy-X11 Layered Profile
 # ==============================================================================
 
-if ! type -t log_info &>/dev/null; then
-  log_info()    { echo -e "\033[0;34m[INFO]\033[0m    $1"; }
-  log_success() { echo -e "\033[0;32m[OK]\033[0m      $1"; }
-  log_warn()    { echo -e "\033[1;33m[WARN]\033[0m    $1"; }
-  log_error()   { echo -e "\033[0;31m[ERROR]\033[0m   $1" >&2; }
-  log_step()    { echo -e "\n\033[0;36m\033[1m▸ $1\033[0m"; }
-  log_dim()     { echo -e "\033[2m  $1\033[0m"; }
-fi
+# Shared helpers (logging contract, CSV parser) — single source of truth.
+_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+. "$_LIB_DIR/lib.sh"
+_PKG_ROOT="${DOTFILES_DIR:-$(cd "$_LIB_DIR/../../.." && pwd)}"
+# EXPERIMENTAL / UNSUPPORTED: Fedora / RHEL support is not maintained like arch/debian.
 
 fedora_setup_suckless_deps() {
   log_step "Kiểm tra thư viện phát triển (headers) để biên dịch Suckless trên Fedora..."

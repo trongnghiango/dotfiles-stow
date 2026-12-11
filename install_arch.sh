@@ -19,10 +19,10 @@ DOTFILES_REPO="https://github.com/trongnghiango/dotfiles-stow.git"
 AUTO_CONFIRM=false
 
 # --------------------------- HÀM TIỆN ÍCH & LOG ------------------------------
-log_info() { echo -e "$(date '+%H:%M:%S') \e[1;32m[INFO]\e[0m  $*"; }
-log_warn() { echo -e "$(date '+%H:%M:%S') \e[1;33m[WARN]\e[0m  $*"; }
-log_error() { echo -e "$(date '+%H:%M:%S') \e[1;31m[ERROR]\e[0m $*" >&2; exit 1; }
-step() { echo -e "\n\e[1;34m>>> $*\e[0m"; }
+# Shared helpers (logging, disk guard, CSV parser) — single source of truth.
+_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scripts/.local/bin/setup-drivers/lib.sh"
+[ -f "$_LIB" ] || { echo "install_arch.sh: missing $_LIB" >&2; exit 1; }
+. "$_LIB"
 
 usage() {
     cat <<EOF
@@ -57,7 +57,7 @@ EOF
 
 # --------------------------- PHÂN TÍCH THAM SỐ -------------------------------
 TEMP=$(getopt -o d:u:p:n:s:t:r:v:yh --long disk:,user:,password:,hostname:,swap:,timezone:,dotfiles:,vg:,yes,help -n "$0" -- "$@") || {
-    log_error "Tham số không hợp lệ. Dùng $0 --help để xem hướng dẫn."
+    die "Tham số không hợp lệ. Dùng $0 --help để xem hướng dẫn."
 }
 eval set -- "$TEMP"
 unset TEMP
@@ -75,26 +75,24 @@ while true; do
         -y|--yes) AUTO_CONFIRM=true; shift ;;
         -h|--help) usage; exit 0 ;;
         --) shift; break ;;
-        *) log_error "Lỗi phân tích tham số: $1" ;;
+        *) die "Lỗi phân tích tham số: $1" ;;
     esac
 done
 
 # --------------------------- KIỂM TRA ĐIỀU KIỆN -------------------------------
 if [ -z "$DISK" ]; then
-    log_error "Chưa chỉ định ổ đĩa! Vui lòng thêm tham số --disk <tên_ổ_đĩa> (hoặc chạy $0 --help)"
+    die "Chưa chỉ định ổ đĩa! Vui lòng thêm tham số --disk <tên_ổ_đĩa> (hoặc chạy $0 --help)"
 fi
 
 if [ "$EUID" -ne 0 ]; then
-    log_error "Vui lòng chạy script với quyền root (sudo)."
+    die "Vui lòng chạy script với quyền root (sudo)."
 fi
 
 if [ ! -d "/sys/firmware/efi" ]; then
-    log_error "Hệ thống đang boot ở chế độ BIOS/Legacy. Bắt buộc UEFI để dùng systemd-boot."
+    die "Hệ thống đang boot ở chế độ BIOS/Legacy. Bắt buộc UEFI để dùng systemd-boot."
 fi
 
-if [ ! -b "$DISK" ]; then
-    log_error "Ổ đĩa '$DISK' không tồn tại trên hệ thống!"
-fi
+guard_install_target "$DISK"
 
 cat <<INFO
 ==============================================================================
@@ -135,9 +133,16 @@ if [ -b "$DISK" ]; then
 fi
 umount -R /mnt 2>/dev/null || true
 
-# 3. Tắt TẤT CẢ các Volume Group LVM đang active trên hệ thống
-log_info "Tắt các Volume Group LVM..."
-vgchange -an 2>/dev/null || true
+# 3. Chỉ tắt các Volume Group LVM gắn với $DISK (không đụng VG của hệ thống khác)
+log_info "Tắt các Volume Group LVM gắn với $DISK..."
+if [ -b "$DISK" ] && command -v pvs >/dev/null 2>&1; then
+    VGS_ON_DISK=$(lsblk -nrpo NAME "$DISK" 2>/dev/null | tail -n +2 \
+        | xargs -r -n1 pvs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | sort -u || true)
+    while IFS= read -r vg; do
+        [ -n "$vg" ] || continue
+        vgchange -an "$vg" 2>/dev/null || true
+    done <<< "$VGS_ON_DISK"
+fi
 
 # 4. Đóng toàn bộ Device-Mapper con đang bám vào các partition của DISK
 if [ -b "$DISK" ]; then
@@ -198,7 +203,7 @@ for _ in {1..5}; do
 done
 
 if [ ! -b "$PART_BOOT" ] || [ ! -b "$PART_LVM" ]; then
-    log_error "Phân vùng không sẵn sàng: $PART_BOOT hoặc $PART_LVM"
+    die "Phân vùng không sẵn sàng: $PART_BOOT hoặc $PART_LVM"
 fi
 
 wipefs -af "$PART_BOOT" 2>/dev/null || true

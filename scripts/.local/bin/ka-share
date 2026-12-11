@@ -15,6 +15,8 @@ VERSION="1.0.0"
 # Directories & Runtime Isolation (Strict AGENTS.md rule 4: $XDG_RUNTIME_DIR/ka/share)
 USER_UID=$(id -u)
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$USER_UID}/ka/share"
+# Staging dir for web shares; cleaned up by the trap in cmd_web.
+SHARE_TMP=""
 mkdir -p "$RUNTIME_DIR" 2>/dev/null || true
 chmod 700 "$RUNTIME_DIR" 2>/dev/null || true
 
@@ -379,6 +381,9 @@ cmd_web() {
   local target="${1:-}"
   local port=8080
 
+  SHARE_TMP=""
+  trap '[ -n "$SHARE_TMP" ] && rm -rf "$SHARE_TMP"' EXIT INT TERM
+
   # Nếu không truyền đường dẫn, mở picker
   if [[ -z "$target" ]]; then
     target=$(pick_files_dialog "Chọn file hoặc thư mục chia sẻ qua Web" "file")
@@ -402,21 +407,25 @@ cmd_web() {
   local share_url=""
 
   if [[ $# -gt 1 ]]; then
-    local tmp_share_dir="$RUNTIME_DIR/web_share_$(date +%s)"
-    mkdir -p "$tmp_share_dir"
+    SHARE_TMP="$RUNTIME_DIR/web_share_$(date +%s)"
+    mkdir -p "$SHARE_TMP"
     for item in "$@"; do
       if [[ -e "$item" ]]; then
-        ln -sf "$(realpath "$item")" "$tmp_share_dir/" 2>/dev/null || cp -r "$item" "$tmp_share_dir/"
+        ln -sf "$(realpath "$item")" "$SHARE_TMP/" 2>/dev/null || cp -r "$item" "$SHARE_TMP/"
       fi
     done
-    serve_dir="$tmp_share_dir"
+    serve_dir="$SHARE_TMP"
     share_url="http://${ip}:${port}/"
   elif [[ -d "$target" ]]; then
     serve_dir="$target"
     share_url="http://${ip}:${port}/"
   elif [[ -f "$target" ]]; then
-    serve_dir=$(dirname "$target")
+    # Never expose the parent directory: stage a single symlink and serve that.
+    SHARE_TMP="$RUNTIME_DIR/web_share_$(date +%s)"
+    mkdir -p "$SHARE_TMP"
     file_path=$(basename "$target")
+    ln -sf "$(realpath "$target")" "$SHARE_TMP/$file_path"
+    serve_dir="$SHARE_TMP"
     share_url="http://${ip}:${port}/${file_path}"
   else
     echo -e "${RED}Lỗi:${RESET} Mục '$target' không tồn tại!" >&2

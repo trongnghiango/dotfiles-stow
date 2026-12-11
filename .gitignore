@@ -39,3 +39,6 @@ suckless/**/dwm/dwm-msg
 # DSH session dumps
 dsh-session-*.zip
 extracted_dsh_session/
+
+# Agent/session scratch (never committed)
+.tmp/

@@ -1,91 +1,78 @@
-# Handoff — DWMBlocks Dropdown Alignment, Hover Preview & Stability Overhaul
+# Handoff — dotfiles after GĐ0–GĐ3 (audit, gate, single source of truth, cleanup)
 
 ## Focus
-Điều tra nguyên nhân gốc rễ (RCA) và khắc phục toàn diện lỗi dropdown của dwmblocks không hiển thị, lỗi lệch tọa độ giữa vạch hover và active underline, lỗi vạch hover không biến mất khi chuột rời bar theo trục Y, vá lỗi tràn số nguyên (integer underflow) gây crash SIGSEGV trong dwmblocks, loại bỏ các cờ đồ họa thực nghiệm gây treo GPU trên ThinkPad X230, và cập nhật tài liệu kiến trúc hệ thống (`AGENTS.md`, `MANUAL.md`).
 
-## Handoff reason
-`phase-complete`
+The repository is on `main` with a large but coherent uncommitted change set: the GĐ0–GĐ4
+remediation from the 2026-12-12 audit, including the test suites. Everything still open
+lives in `docs/ROADMAP.md` and `docs/audit-2026-12-12.md`.
 
 ## Repo state
-- **Branch**: `main`
-- **HEAD Commit**: `2320de1ef01b2e27b8ecb1f1769f8f10218a0c61`
-- **Dirty/uncommitted files**:
-  ```text
-  nothing to commit, working tree clean
-  ```
+
+- Repo: `~/Repos/github.com/trongnghiango/dotfiles-stow`
+- Branch: `main`, HEAD `bccbf7b`
+- Working tree: GĐ0–GĐ3 changes present, partly staged (a `git add -A` was run by the user),
+  not committed. `scripts/.local/bin/setup-drivers/lib.sh` is new and untracked.
+- `docs/handoff/2026-11-27-101654_handoff-debian-server-decisions.md` is untracked on purpose
+  (server-side handoff, out of scope for this branch); do not edit or delete it.
+- `.tmp/` is session scratch and is now gitignored; its contents are never committed.
 
 ## State
-Đã điều tra và xử lý triệt để 5 vấn đề cốt lõi trên cụm thanh trạng thái (DWM + dwmblocks + ka-pop):
-1. **Khắc phục lỗi crash sập ngầm dwmblocks**: Sửa lỗi integer underflow `active_block_count` khi `poll()` bị ngắt bởi tín hiệu `EINTR` trong `suckless/.local/src/dwmblocks/src/watcher.c`.
-2. **Khắc phục lỗi treo cứng hệ thống trên ThinkPad X230**: Khôi phục cấu hình an toàn `PICOM_BACKEND="none"` và loại bỏ các cờ Mesa thực nghiệm (`crocus`, `LIBGL_DRI3_ENABLE`) trong `hardware/profiles/thinkpad-x230.conf` để chống sập GPU Intel HD 4000 (Ivy Bridge).
-3. **Triệt tiêu độ lệch giữa Hover và Active Underline (0-pixel drift)**: Xây dựng bộ phân tích hình học khối thống nhất `parse_status_blocks()` trong `bar_status2d.c`, tách rời biểu tượng icon khỏi khoảng trắng phân cách `DELIMITER "  "`.
-4. **Chuẩn hóa vùng bấm chuột (Hit-box)**: Tính toán biên giới click theo trung điểm thị giác giữa các icon `(prev_icon_end + cur_icon_start) / 2`, chấm dứt hiện tượng click nhầm vào khoảng trắng của icon liền kề.
-5. **Dọn dẹp vạch Hover đa trục**: Bổ sung cơ chế dọn dẹp `hover_block` trong `leavenotify()` và `motionnotify()` (`dwm.c`), giúp vạch hover biến mất tức thì khi chuột trượt xuống dưới theo trục Y ra khỏi thanh bar.
-6. **Đồng bộ hóa tài liệu hệ thống**: Cập nhật chi tiết cơ chế hình học thanh bar và xem trước Hover vào `AGENTS.md` và `MANUAL.md`.
+
+GĐ0 fixed the P0 defects: the status2d parser no longer reads past its buffer (bounds on `^`
+and `,` scans, negative colour indices clamped, `oldfg/oldbg` initialised), `shortcuts`
+generates into `$XDG_STATE_HOME/ka/shortcuts` instead of writing through stow symlinks, the
+`hardware` package is actually stowed with `hardware.conf` in the state dir, the Arch
+installer refuses the running root/boot disk and the live medium and only deactivates the VGs
+on the target disk, every `/tmp` PID/state/cache path was replaced with an XDG location, and
+the dwmblocks PID is verified through `/proc/<pid>/comm` before signalling.
+
+GĐ1 added the single gate: `scripts/.local/bin/ka-verify` runs syntax checks, `agent-guard`,
+a 24-package stow dry-run, the six C builds (full mode) and an `AGENTS.md` file:line check,
+and `.githooks/pre-commit` calls it with `--fast`. `agent-guard` now catches unquoted and
+fallback `/tmp` paths.
+
+GĐ2 removed duplicated glue: `setup-drivers/lib.sh` owns logging, the disk guard and the CSV
+parser; the drivers' build dependencies and the kernel choice come from `pkgs/*.csv`;
+Fedora/Void are marked experimental; `install_debian.sh --check` no longer installs host
+packages; `stow-safe --diff` is read-only; the OS adapter is independent of the audio
+backend; `ka-pop` spawns `xclip` with an argv array instead of `system()`; a single-file web
+share is served from a private staging directory.
+
+GĐ3 deleted the 10 scripts with no callers, removed the stale 881-line `AUDIT.md`, and
+replaced it with `docs/audit-2026-12-12.md` plus `docs/ROADMAP.md`.
+
+GĐ4 added `tests/run.sh`: the status2d parser regression (plus an optional libFuzzer pass via
+`tests/run.sh --fuzz [N]`), the `ka-clipd` history writer (empty, truncated, embedded braces
+and quotes, long and escape-heavy strings) and hardware-profile resolution through
+`ka-profile` in a temporary HOME. It is the sixth check of `ka-verify` in full mode; the
+clipd suite found and fixed a real JSON truncation bug.
 
 ## Verification
-- **DWM Compilation**: PASS (`make -C suckless/.local/src/dwm clean && make -C suckless/.local/src/dwm`, 0 errors, exit code 0).
-- **DWMBlocks Compilation**: PASS (`make -C suckless/.local/src/dwmblocks clean && make -C suckless/.local/src/dwmblocks`, 0 errors, exit code 0).
-- **Agent Guard Safety Check**: PASS (`./scripts/.local/bin/agent-guard`, All agent-safety checks passed).
-- **Commands to re-verify**:
-  ```bash
-  # 1. Kiểm tra biên dịch DWM
-  make -C suckless/.local/src/dwm clean && make -C suckless/.local/src/dwm -j$(nproc)
-  # 2. Kiểm tra biên dịch DWMBlocks
-  make -C suckless/.local/src/dwmblocks clean && make -C suckless/.local/src/dwmblocks -j$(nproc)
-  # 3. Dọn sạch nhị phân tuân thủ Zero-Binary
-  make -C suckless/.local/src/dwm clean && make -C suckless/.local/src/dwmblocks clean
-  # 4. Kiểm tra an toàn kiến trúc
-  ./scripts/.local/bin/agent-guard
-  ```
+
+Last known result: **PASS** (run on this machine, no X session required).
+
+```bash
+cd ~/Repos/github.com/trongnghiango/dotfiles-stow
+./scripts/.local/bin/ka-verify            # OK (full, 6 checks)  ~20 s
+./scripts/.local/bin/ka-verify --fast     # OK (fast, 4 checks)  ~1.6 s
+./tests/run.sh --fuzz 10000               # optional, needs clang: 0 crashes
+./scripts/.local/bin/agent-guard          # 0 errors, 1 pre-existing warning (install_arch sed -i)
+```
+
+`ka-verify` needs a writable scratch dir: it uses `$XDG_RUNTIME_DIR`, falls back to
+`$XDG_CACHE_HOME`, and removes the directory on exit. On a sandbox where both are read-only,
+point `XDG_RUNTIME_DIR` at a writable path before running it.
 
 ## Constraints
-- **Bắt buộc tuân thủ 7 NGUYÊN TẮC THÉP trong `AGENTS.md`**:
-  1. *Zero-Binary trong Git*: CẤM tuyệt đối commit file thực thi nhị phân compiled ELF (`dwm`, `dwmblocks`, `ka-pop`, `*.o`, `build/`). Mọi binary C Native phải được biên dịch cục bộ qua `ka-setup suckless`.
-  2. *Bất biến của GNU Stow*: Tuyệt đối CẤM dùng `sed -i` hoặc ghi đè lên các tệp tin là symlink của Stow packages.
-  3. *Khung gầm phần cứng máy cổ*: Duy trì `PICOM_BACKEND="none"` và `AUDIO_BACKEND="alsa"` cho ThinkPad X230 (`thinkpad-x230.conf`), không thêm cờ render lạ gây crash GPU.
-  4. *Học thuyết Một Con Đường*: Mỗi chức năng duy trì 1 công cụ duy nhất (Native C in-process cho dwmblocks, GTK3 native cho ka-pop), không phục hồi script Bash/Python cũ.
 
-## Risk context
-Tier 2 (Internal Core C & Window Manager Logic). Các thay đổi tác động trực tiếp lên vòng lặp sự kiện X11 (`MotionNotify`, `LeaveNotify`, `ButtonPress`) và cơ chế vẽ statusbar.
-
-## Artifacts
-- **Commits đã triển khai**:
-  - `8e6de43`: `fix: add event bounds checking in dwmblocks watcher and update thinkpad hardware configuration`
-  - `baa3f92`: `feat: add hover highlight effect for status bar modules`
-  - `767dc7d`: `refactor: introduce StatusBlock struct and helper functions for status2d parsing`
-  - `c9566ec`: `fix: reset hover block and redraw bar when leaving bar area`
-  - `2320de1`: `docs: update agent and manual documentation`
-- **Tệp nguồn chính**:
-  - `suckless/.local/src/dwm/dwm.c`: Khai báo `hover_block`, xử lý `leavenotify` và `motionnotify`.
-  - `suckless/.local/src/dwm/patch/bar.c`: Truyền động `barg.bar_x` và dọn dẹp hover theo trục X.
-  - `suckless/.local/src/dwm/patch/bar_status2d.c`: Phân tích hình học `parse_status_blocks()`, vẽ vạch Hover và Active.
-  - `suckless/.local/src/dwm/patch/bar_status2d.h`: Định nghĩa cấu trúc `StatusBlock` và nguyên mẫu hàm.
-  - `suckless/.local/src/dwm/patch/bar_statuscmd.c`: Thuật toán bắt click/hover `find_block_at()`.
-  - `suckless/.local/src/dwmblocks/src/watcher.c`: Vá lỗi integer underflow `active_block_count`.
-  - `hardware/.config/hardware/profiles/thinkpad-x230.conf`: Khôi phục `PICOM_BACKEND="none"`.
-  - `AGENTS.md` & `MANUAL.md`: Cập nhật tài liệu kiến trúc và sổ tay người dùng.
-
-## Decisions
-- **Quyết định 1**: Dùng chung cấu trúc `StatusBlock` và hàm `parse_status_blocks()` cho toàn bộ các chức năng tính toán statusbar: vẽ underline (Hover/Active), tính vùng hit-box, và định vị cửa sổ popup `ka-pop` (`calblockpos`).
-- **Quyết định 2**: Tính ranh giới hit-box bằng trung điểm khoảng cách giữa các icon `(prev_icon_end + cur_icon_start) / 2` thay vì tính gộp khoảng trắng vào icon đứng trước, loại bỏ hoàn toàn việc click nhầm.
-- **Quyết định 3**: Xóa sạch `hover_block` ngay khi chuột rời khỏi `bar->win` theo trục Y trong `leavenotify()` và `motionnotify()`.
-- **Quyết định 4**: Giữ `PICOM_BACKEND="none"` trên ThinkPad X230 để ngăn chặn GPU ringbuffer lockup.
+- No commit or push without explicit consent; `main` must not be rewritten.
+- Never edit files that are stow symlinks: change the repo file and re-stow.
+- No `/tmp` for state, sockets, PIDs or caches; `agent-guard` enforces it.
+- One tool per job: `ka-verify` is the only gate, `lib.sh` the only shared shell library.
+- The two untracked items above must stay untouched.
 
 ## Next steps
-1. Chạy `ka setup suckless` trên máy đích để biên dịch và cài đặt `dwm` + `dwmblocks` mới nhất vào `/usr/local/bin/`.
-2. Khởi động lại phiên làm việc X11 (`Super + Shift + Q` rồi `startx`).
-3. Kiểm tra thực tế:
-   - Rê chuột vào các icon bên phải (Volume, Battery, CPU...): vạch hover xuất hiện chuẩn xác ôm đáy icon, con trỏ chuyển sang hình bàn tay.
-   - Rê chuột ra khỏi bar theo trục X hoặc trục Y xuống cửa sổ bên dưới: vạch hover biến mất tức thì.
-   - Click chuột: popup mở ra ngay ngắn, vạch active sáng đậm trùng khớp 100% với vạch hover trước đó.
 
-## Blockers
-N/A
-
-## Prior handoff
-`docs/handoff/2026-09-21-202445_handoff-multi-distro-engine-adapters-and-modular-c-stack.md`
-
-## Suggested skills
-- `git-guardian`: Quản lý an toàn thao tác git và trạng thái repository.
-- `ka-ops`: Hỗ trợ tự động hóa kiểm tra sức khỏe hệ thống và triển khai cấu hình phần cứng.
+1. The P1 list in `docs/audit-2026-12-12.md` (state.json consumer, dead profile keys,
+   `ka-night status`, `stow-safe` prefix, Debian Wi-Fi/initramfs packages, Arch `--check`).
+2. Then the P2 items and the deferred history-weight decision.

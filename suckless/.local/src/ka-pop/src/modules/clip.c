@@ -115,15 +115,21 @@ static ClipData* load_clip_history(void) {
     ClipData *data = calloc(1, sizeof(ClipData));
     if (!data) return NULL;
 
+    const char *cache_home = getenv("XDG_CACHE_HOME");
     const char *home = getenv("HOME");
-    char path[512];
-    snprintf(path, sizeof(path), "%s/.cache/ka-clip/history.json", home ? home : "/tmp");
+    const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
+    char path[768];
+    if (cache_home && cache_home[0]) {
+        snprintf(path, sizeof(path), "%s/ka-clip/history.json", cache_home);
+    } else if (home && home[0]) {
+        snprintf(path, sizeof(path), "%s/.cache/ka-clip/history.json", home);
+    } else if (runtime_dir && runtime_dir[0]) {
+        snprintf(path, sizeof(path), "%s/ka-clip/history.json", runtime_dir);
+    } else {
+        return data;
+    }
 
     FILE *f = fopen(path, "rb");
-    if (!f) {
-        snprintf(path, sizeof(path), "/tmp/ka-clip-%d/history.json", getuid());
-        f = fopen(path, "rb");
-    }
     if (!f) return data;
 
     fseek(f, 0, SEEK_END);
@@ -294,6 +300,31 @@ static void on_selection_changed(GtkTreeSelection *sel, gpointer user_data) {
     }
 }
 
+static void reap_spawned_child(GPid pid, gint status, gpointer user_data) {
+    (void)status;
+    (void)user_data;
+    g_spawn_close_pid(pid);
+}
+
+/* argv-based spawn: a file path containing quotes or shell syntax stays data. */
+static void copy_image_to_clipboard(const char *path) {
+    const gchar *argv[] = {
+        "xclip", "-selection", "clipboard", "-t", "image/png", "-i", path, NULL
+    };
+    GPid child_pid = 0;
+    GError *error = NULL;
+
+    if (!g_spawn_async(NULL, (gchar **)argv, NULL,
+                       G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD |
+                       G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+                       NULL, NULL, &child_pid, &error)) {
+        if (error)
+            g_error_free(error);
+        return;
+    }
+    g_child_watch_add(child_pid, reap_spawned_child, NULL);
+}
+
 static void copy_and_quit(int index) {
     if (!g_clip_data || index < 0 || (size_t)index >= g_clip_data->count) {
         gtk_main_quit();
@@ -303,9 +334,7 @@ static void copy_and_quit(int index) {
     ClipItem *item = &g_clip_data->items[index];
 
     if (strcmp(item->type, "image") == 0 && item->file_path[0]) {
-        char cmd[512];
-        snprintf(cmd, sizeof(cmd), "xclip -selection clipboard -t image/png -i '%s' 2>/dev/null &", item->file_path);
-        system(cmd);
+        copy_image_to_clipboard(item->file_path);
     } else {
         const char *txt = item->text_content ? item->text_content : item->summary;
         if (txt) {

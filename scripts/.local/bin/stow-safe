@@ -52,6 +52,15 @@ log_dim()     { echo -e "${DIM}  $1${NC}"; }
 # HELPERS
 # ==============================================================================
 
+# Read-only commands (--diff) must never install packages or write outside their own output.
+_require_stow_ro() {
+  if ! command -v stow &>/dev/null; then
+    log_error "GNU Stow ('stow') chưa được cài. --diff là chế độ chỉ đọc nên không tự cài đặt."
+    log_dim "Cài thủ công (ví dụ: sudo apt install stow) rồi chạy lại."
+    exit 1
+  fi
+}
+
 _require_stow() {
   if ! command -v stow &>/dev/null; then
     log_warn "GNU Stow ('stow') chưa được cài đặt."
@@ -312,7 +321,7 @@ cmd_unstow() {
 
 cmd_diff() {
   local package="$1"
-  _require_stow
+  _require_stow_ro
   _require_package "$package"
 
   log_step "Dry-run diff for: $package"

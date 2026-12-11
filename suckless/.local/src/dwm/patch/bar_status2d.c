@@ -140,6 +140,8 @@ drawstatusbar(BarArg *a, char* stext)
 	drw_setscheme(drw, scheme[LENGTH(colors)]);
 	drw->scheme[ColFg] = scheme[SchemeNorm][ColFg];
 	drw->scheme[ColBg] = scheme[SchemeNorm][ColBg];
+	oldfg = drw->scheme[ColFg];
+	oldbg = drw->scheme[ColBg];
 
 	/* process status text */
 	i = -1;
@@ -154,7 +156,7 @@ drawstatusbar(BarArg *a, char* stext)
 			x += w;
 
 			/* process code */
-			while (text[++i] != '^') {
+			while (text[++i] && text[i] != '^') {
 				if (text[i] == 'c') {
 					char buf[8];
 					if (i + 7 >= len) {
@@ -181,10 +183,14 @@ drawstatusbar(BarArg *a, char* stext)
 					i += 7;
 				} else if (text[i] == 'C') {
 					int c = atoi(text + ++i) % 16;
+					if (c < 0)
+						c += 16;
 					init_termcolors(drw);
 					drw->scheme[ColFg] = termcolors[c];
 				} else if (text[i] == 'B') {
 					int c = atoi(text + ++i) % 16;
+					if (c < 0)
+						c += 16;
 					init_termcolors(drw);
 					drw->scheme[ColBg] = termcolors[c];
 				} else if (text[i] == 'd') {
@@ -203,11 +209,17 @@ drawstatusbar(BarArg *a, char* stext)
 					drw->scheme[ColBg] = oldbg;
 				} else if (text[i] == 'r') {
 					int rx = atoi(text + ++i);
-					while (text[++i] != ',');
+					while (text[++i] && text[i] != ',');
+					if (!text[i])
+						break;
 					int ry = atoi(text + ++i);
-					while (text[++i] != ',');
+					while (text[++i] && text[i] != ',');
+					if (!text[i])
+						break;
 					int rw = atoi(text + ++i);
-					while (text[++i] != ',');
+					while (text[++i] && text[i] != ',');
+					if (!text[i])
+						break;
 					int rh = atoi(text + ++i);
 
 					if (ry < 0)

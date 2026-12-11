@@ -8,8 +8,10 @@
 
 set -eo pipefail
 
-STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/ka-night.state"
-BRIGHTNESS_BACKUP="${XDG_RUNTIME_DIR:-/tmp}/ka-night-brightness.bak"
+STATE_DIR="${XDG_RUNTIME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}}/ka"
+mkdir -p -m 700 "$STATE_DIR" 2>/dev/null || true
+STATE_FILE="$STATE_DIR/night.state"
+BRIGHTNESS_BACKUP="$STATE_DIR/night-brightness.bak"
 
 get_current_brightness() {
   if command -v brightnessctl >/dev/null 2>&1; then

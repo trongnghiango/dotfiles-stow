@@ -1,3 +1,4 @@
+# EXPERIMENTAL / UNSUPPORTED: this package list is not maintained like arch/debian.
 #TAG,NAME,TIER,DEPS,PURPOSE
 ,base-devel,1,base,"Essential compilation tools (gcc, make, binutils, etc.)."
 ,direnv,1,base,Environment switcher loaded in env.zsh.
@@ -11,6 +12,7 @@
 ,sudo,1,base,Users to run programs with security privileges.
 ,zramen,1,base,Manages zram swap devices automatically on runit.
 ,dunst,2,x11,Suckless notification daemon; paired with libnotify.
+,ffmpeg,2,x11,Command-line encoder used by record for screen capture and thumbnails.
 ,fontconfig,2,dwm+st,Library for configuring and customizing font access.
 B,fontconfig-devel,2,dwm+st,Development files for fontconfig.
 B,harfbuzz-devel,2,st,OpenType text shaping engine required to compile st with ligatures support.
@@ -30,6 +32,7 @@ B,gtk+3-devel,2,dwm,GTK3 development headers for ka-pop.
 ,picom,2,x11,Modern X compositor for transparency and removing screen-tearing.
 ,rofi,2,x11,"Window switcher, application launcher and dmenu replacement."
 ,unclutter,2,x11,Hides an inactive mouse cursor after a few seconds.
+,xcape,2,x11,Maps Super to Escape on tap (remaps script).
 ,xclip,2,x11,For copying and pasting from the command line.
 ,xdotool,2,x11,Window action utilities on the command line (used in DWM scripts).
 ,xorg-minimal,2,x11,Minimal graphical Xorg server.
@@ -37,6 +40,8 @@ B,gtk+3-devel,2,dwm,GTK3 development headers for ka-pop.
 ,xorg-video-drivers,2,x11,Video drivers for Xorg.
 ,setxkbmap,2,x11,Keyboard layout configuration utility.
 ,xinit,2,x11,Starts the graphical server.
+,xinput,2,x11,Configures input devices from the CLI (touchpad-toggle).
+,xrdb,2,x11,Loads Xresources into the running X server (xinitrc).
 ,xprop,2,x11,Tool for detecting window properties.
 ,xwininfo,2,x11,Querying information about windows.
 ,xrandr,2,x11,Set resolution, mode, rate.
@@ -69,6 +74,7 @@ E,starship,5,zsh,"Cross-shell prompt showing git status, runtime versions, and e
 ,alsa-utils,6,audio,ALSA utilities and volume control.
 ,brightnessctl,6,sys,Controls backlight brightness.
 ,upower,6,sys,Power management abstraction.
+,firefox-esr,7,browser,Fallback web browser referenced by the thinkpad-x230 profile.
 ,tesseract-ocr,7,ocr,Optical character recognition engine.
 ,tesseract-ocr-eng,7,ocr,English language data for tesseract.
 ,tesseract-ocr-vie,7,ocr,Vietnamese language data for tesseract.
