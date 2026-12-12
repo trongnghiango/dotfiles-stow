@@ -1,6 +1,9 @@
 ---@class CoreClipboard
----Smart clipboard integration for Wayland, Tmux, SSH sessions, and OSC 52.
+---System clipboard integration for Wayland, X11, remote sessions, and OSC 52.
 local M = {}
+
+---Detected backend: "wayland" | "xclip" | "xsel" | "osc52"
+M.backend = "osc52"
 
 ---Read lines from a /proc file safely
 ---@param pid integer
@@ -44,65 +47,173 @@ local function has_ancestor_process(name)
   return false
 end
 
----Setup remote clipboard and Wayland integration
-function M.setup()
-  local in_tmux = vim.env.TMUX ~= nil
-  local in_ssh = vim.env.SSH_TTY ~= nil or vim.env.SSH_CONNECTION ~= nil
-  local in_herdr = vim.env.HERDR_PANE_ID ~= nil or has_ancestor_process("herdr")
-  local has_wayland = vim.env.WAYLAND_DISPLAY ~= nil
-    and vim.fn.executable("wl-copy") == 1
-    and vim.fn.executable("wl-paste") == 1
+---@param name string
+---@return boolean
+local function executable(name)
+  return vim.fn.executable(name) == 1
+end
 
-  -- Default fallback for local X11 / standard sessions
-  if not (in_tmux or in_ssh or in_herdr or has_wayland) then
+---@param name string
+---@return boolean
+local function env_set(name)
+  return (vim.env[name] or "") ~= ""
+end
+
+---Pick the best clipboard tool for the current display server.
+---Wayland wins when its native tools exist, X11 falls back to xclip/xsel.
+---@return "wayland"|"xclip"|"xsel"|nil
+local function detect_backend()
+  local has_wayland_tools = executable("wl-copy") and executable("wl-paste")
+  local has_xclip = executable("xclip")
+  local has_xsel = executable("xsel")
+  local wayland = env_set("WAYLAND_DISPLAY")
+  local x11 = env_set("DISPLAY")
+
+  if wayland and has_wayland_tools then
+    return "wayland"
+  end
+
+  if x11 then
+    if has_xclip then
+      return "xclip"
+    end
+    if has_xsel then
+      return "xsel"
+    end
+  end
+
+  return nil
+end
+
+---Build the copy command for a backend and register.
+---@param backend "wayland"|"xclip"|"xsel"
+---@param register string
+---@return string[]
+local function copy_cmd(backend, register)
+  local primary = register == "*"
+
+  if backend == "wayland" then
+    local cmd = { "wl-copy", "--sensitive", "--type", "text/plain" }
+    if primary then
+      cmd[#cmd + 1] = "--primary"
+    end
+    return cmd
+  end
+
+  if backend == "xclip" then
+    return { "xclip", "-selection", primary and "primary" or "clipboard", "-in" }
+  end
+
+  return { "xsel", primary and "--primary" or "--clipboard", "--input" }
+end
+
+---Build the paste command for a backend and register.
+---@param backend "wayland"|"xclip"|"xsel"
+---@param register string
+---@return string[]
+local function paste_cmd(backend, register)
+  local primary = register == "*"
+
+  if backend == "wayland" then
+    local cmd = { "wl-paste", "--no-newline" }
+    if primary then
+      cmd[#cmd + 1] = "--primary"
+    end
+    return cmd
+  end
+
+  if backend == "xclip" then
+    return { "xclip", "-selection", primary and "primary" or "clipboard", "-out" }
+  end
+
+  return { "xsel", primary and "--primary" or "--clipboard", "--output" }
+end
+
+---Setup system clipboard: native tool when available, OSC 52 for remote/fallback.
+function M.setup()
+  local in_tmux = env_set("TMUX")
+  local in_ssh = env_set("SSH_TTY") or env_set("SSH_CONNECTION")
+  local in_herdr = env_set("HERDR_PANE_ID") or has_ancestor_process("herdr")
+  local remote = in_tmux or in_ssh or in_herdr
+
+  local backend = detect_backend()
+  local has_display = env_set("DISPLAY") or env_set("WAYLAND_DISPLAY")
+
+  local native = backend ~= nil
+  M.backend = backend or "osc52"
+
+  -- OSC 52 is the only channel that survives tmux/SSH and the only fallback
+  -- when no native clipboard tool is installed.
+  local osc52 = ((remote or not native) and vim.g.omarchy_remote_clipboard_osc52 ~= false)
+      and require("vim.ui.clipboard.osc52")
+    or nil
+
+  -- Nothing to wire: let Neovim's own default provider report the problem.
+  if not native and not osc52 then
     vim.opt.clipboard = "unnamedplus"
+    if has_display and not remote then
+      vim.schedule(function()
+        vim.notify(
+          "Clipboard: no wl-clipboard/xclip/xsel found, and OSC 52 is disabled",
+          vim.log.levels.WARN
+        )
+      end)
+    end
     return
   end
 
-  local osc52 = require("vim.ui.clipboard.osc52")
-
-  ---Custom copy handler with Wayland and OSC 52 support
+  ---Custom copy handler: native tool first, then OSC 52
   ---@param register string
   ---@return fun(lines: string[]): nil
   local function copy(register)
-    local emit = osc52.copy(register)
+    local emit = osc52 and osc52.copy(register) or nil
+    local cmd = backend and copy_cmd(backend, register) or nil
 
     return function(lines)
-      if has_wayland then
-        local cmd = { "wl-copy", "--sensitive", "--type", "text/plain" }
-        if register == "*" then
-          table.insert(cmd, "--primary")
-        end
+      if cmd then
         vim.fn.system(cmd, lines)
       end
-
-      if vim.g.omarchy_remote_clipboard_osc52 ~= false then
+      if emit then
         emit(lines)
       end
     end
   end
 
-  ---Custom paste handler preferring Wayland when available
+  ---Custom paste handler: native tool first, then OSC 52
   ---@param register string
   ---@return fun(): string[]
   local function paste(register)
-    if not has_wayland then
-      return osc52.paste(register)
+    local cmd = backend and paste_cmd(backend, register) or nil
+    if not cmd then
+      local osc52_paste = osc52 and osc52.paste(register) or nil
+      return function()
+        if not osc52_paste then
+          return {}
+        end
+        -- The OSC 52 handler returns 0 when the terminal never answers.
+        local lines = osc52_paste()
+        return type(lines) == "table" and lines or {}
+      end
     end
 
     return function()
-      local cmd = { "wl-paste", "--no-newline" }
-      if register == "*" then
-        table.insert(cmd, "--primary")
+      local out = vim.system(cmd, { text = true }):wait()
+      if out.code ~= 0 or not out.stdout or out.stdout == "" then
+        return {}
       end
 
-      local lines = vim.fn.systemlist(cmd, "", 1)
-      return vim.v.shell_error == 0 and lines or {}
+      -- Tool output ends with a newline: drop the trailing empty line only,
+      -- keep blank lines that are real content.
+      local lines = vim.split(out.stdout, "\n", { plain = true })
+      if lines[#lines] == "" then
+        table.remove(lines)
+      end
+      return lines
     end
   end
 
   vim.g.clipboard = {
-    name = "OmarchySmartClipboard",
+    name = "SystemClipboard",
     copy = {
       ["+"] = copy("+"),
       ["*"] = copy("*"),
@@ -115,6 +226,16 @@ function M.setup()
   }
 
   vim.opt.clipboard = "unnamedplus"
+
+  -- Only nag when a display server exists but no native tool can serve it.
+  if backend == nil and has_display and not remote then
+    vim.schedule(function()
+      vim.notify(
+        "Clipboard: no wl-clipboard/xclip/xsel found, falling back to OSC 52 (terminal must support it)",
+        vim.log.levels.WARN
+      )
+    end)
+  end
 end
 
 return M
