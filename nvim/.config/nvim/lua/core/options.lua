@@ -19,6 +19,17 @@ vim.g.loaded_python3_provider = 0
 vim.g.loaded_ruby_provider = 0
 
 -- ============================================================================
+-- PATH
+-- ============================================================================
+-- Mason installs its tools (stylua, prettier, linters, language servers) into
+-- stdpath("data")/mason/bin, which is not on PATH by default. Without this,
+-- conform and nvim-lint cannot find anything Mason installed.
+local mason_bin = vim.fn.stdpath("data") .. "/mason/bin"
+if vim.fn.isdirectory(mason_bin) == 1 and not (vim.env.PATH or ""):find(mason_bin, 1, true) then
+  vim.env.PATH = mason_bin .. ":" .. vim.env.PATH
+end
+
+-- ============================================================================
 -- Editor Behavior
 -- ============================================================================
 vim.o.background = "dark"
@@ -85,7 +96,10 @@ vim.opt.swapfile = false
 -- Completion
 -- ============================================================================
 vim.opt.completeopt = { "menu", "menuone", "noselect" }
-vim.opt.conceallevel = 2 -- old 0
+-- conceallevel stays global at 0: render-markdown sets 3 in the windows it
+-- renders, and markdown/ftplugin sets 2 per buffer. Anything higher here would
+-- hide concealed text in every other filetype.
+vim.opt.conceallevel = 0
 
 -- ============================================================================
 -- Other
@@ -103,9 +117,11 @@ vim.filetype.add({
   filename = {
     [".env"] = "dotenv",
     ["env"] = "dotenv",
+    [".envrc"] = "sh",
   },
   pattern = {
     ["[jt]sconfig.*.json"] = "jsonc",
     ["%.env%.[%w_.-]+"] = "dotenv",
+    [".*%.envrc"] = "sh",
   },
 })

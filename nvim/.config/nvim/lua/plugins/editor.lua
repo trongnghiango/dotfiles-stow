@@ -1,3 +1,4 @@
+---@type LazySpec
 -- Editor: Navigation, text objects, pairs, statusline, and utilities
 return {
   -- ════════════════════════════════════════════════════════════════════════════
@@ -78,6 +79,7 @@ return {
   -- ════════════════════════════════════════════════════════════════════════════
   {
     "esmuellert/vscode-diff.nvim",
+    cmd = { "CodeDiff", "VscodeDiff" },
     dependencies = { "MunifTanjim/nui.nvim" },
     config = function()
       require("codediff").setup({

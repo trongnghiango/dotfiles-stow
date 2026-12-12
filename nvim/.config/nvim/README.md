@@ -59,6 +59,16 @@ brew install lua luarocks
 ### 4. Optional Dependencies
 
 ```bash
+# Clipboard bridge to the display server (pick the one for your session)
+pacman -S wl-clipboard   # Wayland: wl-copy / wl-paste
+pacman -S xclip          # X11: xclip (xsel also supported as fallback)
+```
+
+Without one of these Neovim falls back to OSC 52, which only works inside a
+terminal that supports it (foot, kitty, alacritty, wezterm). tmux and SSH
+sessions always go through OSC 52.
+
+```bash
 # Markdown preview (browser-based)
 # markdown-preview.nvim will auto-install, but needs npm
 
