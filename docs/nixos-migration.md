@@ -32,7 +32,7 @@ Branch: `feature/nixos`. Nguồn cũ: `main` (stow) giữ nguyên để rollback
 - [ ] Phase 5 — dwm/dwmblocks/st/ka-clipd/remaps packaged; shell scripts pending
 - [x] Phase 6 — declarative theme (xresources, rofi, dunst, GTK), rebuild-only
 - [ ] Phase 7 — cutover
-- [ ] Phase 8 — GC/optimise automatic; sops/CI pending
+- [ ] Phase 8 — GC/optimise + GitHub Actions flake check; sops pending
 
 ## Quyết định
 
