@@ -5,7 +5,10 @@
   ...
 }:
 {
-  xdg.configFile."rofi".source = ../../../rofi/.config/rofi;
+  xdg.configFile."rofi/config.rasi".source = ../../../rofi/.config/rofi/config.rasi;
+  xdg.configFile."rofi/gruvbox-vintage.rasi".source = ../../../rofi/.config/rofi/gruvbox-vintage.rasi;
+  xdg.configFile."rofi/handlers.rasi".source = ../../../rofi/.config/rofi/handlers.rasi;
+  xdg.configFile."rofi/launcher.rasi".source = ../../../rofi/.config/rofi/launcher.rasi;
   xdg.configFile."picom/picom.conf".source = ../../../picom/.config/picom/picom.conf;
   xdg.configFile."dunst/dunstrc".source = ../../../dunst/.config/dunst/dunstrc;
 

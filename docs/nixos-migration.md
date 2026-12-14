@@ -30,7 +30,7 @@ Branch: `feature/nixos`. Nguồn cũ: `main` (stow) giữ nguyên để rollback
 - [x] Phase 3 — X11 + dwm; dwmblocks/dunst/picom/udiskie/fcitx5/ka-clipd/remaps qua systemd user
 - [ ] Phase 4 — shell/terminal/desktop initial mapping done; mime/user-dirs/services pending
 - [ ] Phase 5 — dwm/dwmblocks/st/ka-clipd/remaps packaged; shell scripts/theme pending
-- [ ] Phase 6 — theme
+- [x] Phase 6 — declarative theme (xresources, rofi, dunst, GTK), rebuild-only
 - [ ] Phase 7 — cutover
 - [ ] Phase 8 — hardening
 
