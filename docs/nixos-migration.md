@@ -32,7 +32,7 @@ Branch: `feature/nixos`. Nguồn cũ: `main` (stow) giữ nguyên để rollback
 - [x] Phase 5 — dwm/dwmblocks/st/ka-clipd/remaps/setbg/shot packaged; Arch-only scripts dropped
 - [x] Phase 6 — declarative theme (xresources, rofi, dunst, GTK), rebuild-only
 - [ ] Phase 7 — cutover
-- [ ] Phase 8 — GC/optimise + SHA-pinned CI; sops pending
+- [x] Phase 8 — GC/optimise, SHA-pinned CI, sops-nix ready (no secrets yet)
 
 ## Scripts decision
 
