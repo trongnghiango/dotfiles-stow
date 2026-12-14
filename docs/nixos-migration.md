@@ -36,7 +36,7 @@ Branch: `feature/nixos`. Nguồn cũ: `main` (stow) giữ nguyên để rollback
 
 ## Scripts decision
 
-Đã đóng gói: `dwm`, `dwmblocks`, `st`, `ka-clipd`, `remaps`, `setbg`, `shot`.
+Đã đóng gói: `dwm`, `dwmblocks`, `st`, `ka-clipd`, `remaps`, `setbg`, `shot`, `record`, `ka-night`.
 
 Không port sang NixOS:
 

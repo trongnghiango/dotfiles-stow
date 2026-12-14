@@ -25,6 +25,8 @@
     (pkgs.callPackage ../../packages/st { })
     (pkgs.callPackage ../../packages/setbg { })
     (pkgs.callPackage ../../packages/shot { })
+    (pkgs.callPackage ../../packages/record { })
+    (pkgs.callPackage ../../packages/ka-night { })
     xrandr
     xsetroot
     xrdb

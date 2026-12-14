@@ -136,6 +136,8 @@
           remaps = pkgs.callPackage ./nix/packages/remaps { };
           setbg = pkgs.callPackage ./nix/packages/setbg { };
           shot = pkgs.callPackage ./nix/packages/shot { };
+          record = pkgs.callPackage ./nix/packages/record { };
+          ka-night = pkgs.callPackage ./nix/packages/ka-night { };
         }
       );
 
