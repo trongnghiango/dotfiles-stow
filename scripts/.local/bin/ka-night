@@ -112,7 +112,6 @@ case "${1:-toggle}" in
     ;;
   status)
     if is_active; then
-      local state
       state=$(cat "$STATE_FILE")
       echo "Night Mode: ACTIVE (${state#active:})"
     else
