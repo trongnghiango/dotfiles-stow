@@ -12,11 +12,15 @@
     videoDrivers = [ "modesetting" ];
 
     displayManager.startx.enable = true;
-    windowManager.dwm.enable = true;
+    windowManager.dwm = {
+      enable = true;
+      package = pkgs.callPackage ../../packages/dwm { };
+    };
   };
 
-  # Temporary: the custom dwm/dwmblocks packages replace these in Phase 5.
+  # Custom dwm/dwmblocks from this repo, not the nixpkgs defaults.
   environment.systemPackages = with pkgs; [
+    (pkgs.callPackage ../../packages/dwmblocks { })
     xrandr
     xsetroot
     xrdb

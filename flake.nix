@@ -125,6 +125,10 @@
           inherit pkgs;
           lib = nixpkgs.lib;
         }).packages
+        // {
+          dwm = pkgs.callPackage ./nix/packages/dwm { };
+          dwmblocks = pkgs.callPackage ./nix/packages/dwmblocks { };
+        }
       );
 
       devShells = forAllSystems (
