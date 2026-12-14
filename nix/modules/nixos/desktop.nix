@@ -22,6 +22,7 @@
   environment.systemPackages = with pkgs; [
     (pkgs.callPackage ../../packages/dwm { })
     (pkgs.callPackage ../../packages/dwmblocks { })
+    (pkgs.callPackage ../../packages/st { })
     xrandr
     xsetroot
     xrdb

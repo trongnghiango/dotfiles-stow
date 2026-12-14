@@ -130,6 +130,7 @@
         // {
           dwm = pkgs.callPackage ./nix/packages/dwm { };
           dwmblocks = pkgs.callPackage ./nix/packages/dwmblocks { };
+          st = pkgs.callPackage ./nix/packages/st { };
         }
       );
 
