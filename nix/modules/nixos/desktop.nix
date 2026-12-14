@@ -20,6 +20,7 @@
 
   # Custom dwm/dwmblocks from this repo, not the nixpkgs defaults.
   environment.systemPackages = with pkgs; [
+    (pkgs.callPackage ../../packages/dwm { })
     (pkgs.callPackage ../../packages/dwmblocks { })
     xrandr
     xsetroot
