@@ -10,6 +10,10 @@
     ../../modules/nixos/common.nix
     ../../modules/nixos/hardware-thinkpad.nix
     ../../modules/nixos/audio.nix
+    ../../modules/nixos/fonts.nix
+    ../../modules/nixos/input-method.nix
+    ../../modules/nixos/desktop-services.nix
+    ../../modules/nixos/desktop.nix
   ];
 
   boot.loader.systemd-boot.enable = true;
