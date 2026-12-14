@@ -23,6 +23,8 @@
     (pkgs.callPackage ../../packages/dwm { })
     (pkgs.callPackage ../../packages/dwmblocks { })
     (pkgs.callPackage ../../packages/st { })
+    (pkgs.callPackage ../../packages/setbg { })
+    (pkgs.callPackage ../../packages/shot { })
     xrandr
     xsetroot
     xrdb

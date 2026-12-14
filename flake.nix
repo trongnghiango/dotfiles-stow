@@ -134,6 +134,8 @@
           st = pkgs.callPackage ./nix/packages/st { };
           ka-clipd = pkgs.callPackage ./nix/packages/ka-clipd { };
           remaps = pkgs.callPackage ./nix/packages/remaps { };
+          setbg = pkgs.callPackage ./nix/packages/setbg { };
+          shot = pkgs.callPackage ./nix/packages/shot { };
         }
       );
 
