@@ -61,8 +61,10 @@
       "render"
     ];
     shell = pkgs.zsh;
-    # Bootstrap only. Change immediately after the first login with `passwd`.
-    initialPassword = "changeme";
+    # Create before the first switch:
+    #   sudo mkpasswd -m sha-512 > /var/lib/nixos/ka.passwd
+    #   sudo chmod 600 /var/lib/nixos/ka.passwd
+    hashedPasswordFile = "/var/lib/nixos/ka.passwd";
   };
 
   programs.zsh.enable = true;

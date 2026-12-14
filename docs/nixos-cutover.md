@@ -11,8 +11,12 @@ sudo lsblk -f                  # xác nhận LUKS + btrfs UUID
 ```
 
 - Backup `/etc/nixos` và `~/.config` nếu còn dữ liệu chưa đưa vào Nix.
-- Xác nhận `initialPassword` đã được thay bằng mật khẩu thật hoặc
-  `hashedPasswordFile`.
+- Tạo password hash trước khi switch:
+
+  ```bash
+  sudo mkpasswd -m sha-512 > /var/lib/nixos/ka.passwd
+  sudo chmod 600 /var/lib/nixos/ka.passwd
+  ```
 - Giữ `main` (stow) và tag `stow-legacy` để rollback.
 - Không xóa package stow trước khi chạy ổn định 1–2 tuần.
 
