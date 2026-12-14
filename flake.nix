@@ -89,6 +89,33 @@
       homeManagerModules.dev = import ./nix/dev/home.nix { inherit self; };
       nixosModules.dev = import ./nix/dev/nixos.nix { inherit self; };
 
+      nixosConfigurations.thinkbox = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          home-manager.nixosModules.home-manager
+          ./nix/hosts/thinkbox
+          {
+            home-manager.useGlobalPkgs = true;
+            home-manager.useUserPackages = true;
+            home-manager.users.ka = {
+              imports = [
+                self.homeManagerModules.default
+                (import ./nix/dev/home.nix { inherit self; })
+              ];
+              home = {
+                username = "ka";
+                homeDirectory = "/home/ka";
+                stateVersion = "26.11";
+              };
+              devEnv = {
+                enable = true;
+                profile = "dev";
+              };
+            };
+          }
+        ];
+      };
+
       packages = forAllSystems (
         pkgs:
         (import ./nix/dev {
@@ -154,6 +181,11 @@
               (pkgs.runCommand "toolbox-eval" { } "touch $out");
           dev-env-eval = builtins.seq (map (p: p.drvPath) hmDev.config.home.packages) (
             pkgs.runCommand "dev-env-eval" { } "touch $out"
+          );
+        }
+        // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+          nixos-eval = builtins.seq self.nixosConfigurations.thinkbox.config.system.build.toplevel.drvPath (
+            pkgs.runCommand "nixos-eval" { } "touch $out"
           );
         }
       );

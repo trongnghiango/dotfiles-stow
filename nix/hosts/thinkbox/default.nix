@@ -1,0 +1,22 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+{
+  imports = [
+    ./hardware-configuration.nix
+    ../../modules/nixos/common.nix
+    ../../modules/nixos/hardware-thinkpad.nix
+    ../../modules/nixos/audio.nix
+  ];
+
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.efi.canTouchEfiVariables = true;
+  boot.loader.systemd-boot.configurationLimit = 10;
+
+  networking.hostName = "thinkbox";
+
+  system.stateVersion = "26.11";
+}
