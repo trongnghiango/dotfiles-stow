@@ -131,6 +131,8 @@
           dwm = pkgs.callPackage ./nix/packages/dwm { };
           dwmblocks = pkgs.callPackage ./nix/packages/dwmblocks { };
           st = pkgs.callPackage ./nix/packages/st { };
+          ka-clipd = pkgs.callPackage ./nix/packages/ka-clipd { };
+          remaps = pkgs.callPackage ./nix/packages/remaps { };
         }
       );
 

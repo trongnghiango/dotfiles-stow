@@ -6,6 +6,8 @@
 }:
 let
   dwmblocks = pkgs.callPackage ../../packages/dwmblocks { };
+  ka-clipd = pkgs.callPackage ../../packages/ka-clipd { };
+  remaps = pkgs.callPackage ../../packages/remaps { };
 in
 {
   xdg.configFile."x11/xresources".source = ../../../x11/.config/x11/xresources;
@@ -108,6 +110,34 @@ in
         ExecStart = "${dwmblocks}/bin/dwmblocks";
         Restart = "on-failure";
         RestartSec = 2;
+      };
+      Install.WantedBy = [ "dwm-session.target" ];
+    };
+
+    ka-clipd = {
+      Unit = {
+        Description = "Ka clipboard daemon";
+        PartOf = [ "dwm-session.target" ];
+        After = [ "dwm-session.target" ];
+      };
+      Service = {
+        ExecStart = "${ka-clipd}/bin/ka-clipd";
+        Restart = "on-failure";
+        RestartSec = 2;
+      };
+      Install.WantedBy = [ "dwm-session.target" ];
+    };
+
+    remaps = {
+      Unit = {
+        Description = "X11 key remaps";
+        PartOf = [ "dwm-session.target" ];
+        After = [ "dwm-session.target" ];
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${remaps}/bin/remaps";
+        RemainAfterExit = true;
       };
       Install.WantedBy = [ "dwm-session.target" ];
     };
