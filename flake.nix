@@ -101,6 +101,9 @@
               imports = [
                 self.homeManagerModules.default
                 (import ./nix/dev/home.nix { inherit self; })
+                ./nix/modules/home/shell.nix
+                ./nix/modules/home/terminal.nix
+                ./nix/modules/home/desktop.nix
               ];
               home = {
                 username = "ka";
