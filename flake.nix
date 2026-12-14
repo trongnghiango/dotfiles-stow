@@ -13,6 +13,11 @@
       url = "github:nix-community/nixvim/nixos-26.11";
     };
 
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Themes that are not packaged in nixpkgs/nixvim. Pinned to the same
     # commits as nvim/.config/nvim/lazy-lock.json.
     yukinord = {
@@ -93,6 +98,7 @@
         system = "x86_64-linux";
         modules = [
           home-manager.nixosModules.home-manager
+          inputs.sops-nix.nixosModules.sops
           ./nix/hosts/thinkbox
           {
             home-manager.useGlobalPkgs = true;
