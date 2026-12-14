@@ -21,6 +21,13 @@
     auto-optimise-store = true;
   };
 
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
+  nix.optimise.automatic = true;
+
   networking.networkmanager.enable = true;
   networking.firewall.enable = true;
 
