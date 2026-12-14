@@ -27,7 +27,7 @@ Branch: `feature/nixos`. Nguồn cũ: `main` (stow) giữ nguyên để rollback
 - [x] Phase 0 — inventory, baseline
 - [x] Phase 1 — host skeleton, common/hardware/audio, flake `nixosConfigurations`
 - [x] Phase 2 — fonts, input method, desktop services, power/udev
-- [ ] Phase 3 — X11 + dwm skeleton done; custom dwm/xinitrc/daemon services pending
+- [x] Phase 3 — X11 + dwm; dwmblocks/dunst/picom/udiskie/fcitx5 qua systemd user
 - [ ] Phase 4 — shell/terminal/desktop initial mapping done; mime/user-dirs/services pending
 - [ ] Phase 5 — dwm/dwmblocks packaged; st/scripts/theme pending
 - [ ] Phase 6 — theme
