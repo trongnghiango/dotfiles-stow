@@ -29,7 +29,7 @@ Branch: `feature/nixos`. Nguồn cũ: `main` (stow) giữ nguyên để rollback
 - [x] Phase 2 — fonts, input method, desktop services, power/udev
 - [x] Phase 3 — X11 + dwm; dwmblocks/dunst/picom/udiskie/fcitx5 qua systemd user
 - [ ] Phase 4 — shell/terminal/desktop initial mapping done; mime/user-dirs/services pending
-- [ ] Phase 5 — dwm/dwmblocks packaged; st/scripts/theme pending
+- [ ] Phase 5 — dwm/dwmblocks/st packaged; scripts/theme pending
 - [ ] Phase 6 — theme
 - [ ] Phase 7 — cutover
 - [ ] Phase 8 — hardening
