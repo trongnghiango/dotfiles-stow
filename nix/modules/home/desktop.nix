@@ -14,6 +14,7 @@
 
   xdg.configFile."brave-flags.conf".source = ../../../brave/.config/brave-flags.conf;
   xdg.configFile."opencode".source = ../../../opencode/.config/opencode;
+  xdg.dataFile."applications".source = ../../../desktop/.local/share/applications;
 
   xdg.configFile."mpd".source = ../../../media/.config/mpd;
   xdg.configFile."mpv".source = ../../../media/.config/mpv;

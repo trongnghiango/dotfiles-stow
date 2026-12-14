@@ -104,6 +104,7 @@
                 ./nix/modules/home/shell.nix
                 ./nix/modules/home/terminal.nix
                 ./nix/modules/home/desktop.nix
+                ./nix/modules/home/git.nix
               ];
               home = {
                 username = "ka";
