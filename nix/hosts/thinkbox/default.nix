@@ -14,6 +14,7 @@
     ../../modules/nixos/input-method.nix
     ../../modules/nixos/desktop-services.nix
     ../../modules/nixos/desktop.nix
+    ../../modules/nixos/secrets.nix
   ];
 
   boot.loader.systemd-boot.enable = true;
