@@ -4,8 +4,8 @@ Bản dotfiles **chỉ cho server hosting** (Debian/Ubuntu). Không X11, không 
 không audio/bluetooth/font GUI. Tối ưu cho hiệu năng và dấu chân nhỏ.
 
 Nhánh `remote-dwm` bổ sung các module `x11/`, `suckless/` (dwm/dmenu/st/dwmblocks),
-`rofi/`, `input-method/` (fcitx5+bamboo), `remote-dwm/` (Xvfb + RustDesk headless),
-Firefox ESR ngoài APT và `pkgs/remote-dwm.csv`; xem [docs/remote-dwm-vios.md](docs/remote-dwm-vios.md).
+`rofi/`, `input-method/` (fcitx5+bamboo), `fontconfig/`, `remote-dwm/` (Xvfb + RustDesk
+headless), Firefox ESR ngoài APT và `pkgs/remote-dwm.csv`; xem [docs/remote-dwm-vios.md](docs/remote-dwm-vios.md).
 
 ## Cài đặt
 
@@ -102,8 +102,8 @@ tắt dịch vụ thừa, timezone/locale. Login shell mặc định là **Bash*
 - `pkgs/server.csv` — danh sách gói Debian tối giản.
 - `scripts/.local/bin/ka-setup-server` (alias `ks`) — thiết lập post-install.
 - `scripts/.local/bin/setup-drivers/debian.sh` — driver APT server-minimal.
-- `pkgs/remote-dwm.csv` + các module `x11/`, `suckless/`, `rofi/`, `input-method/`, `remote-dwm/` — chỉ có trên nhánh `remote-dwm` (không được `ks` cài).
-- Stow packages: `shell`, `git`, `tmux`, `nvim`, `lf`, `scripts`; trên nhánh `remote-dwm` thêm `x11`, `suckless`, `rofi`, `input-method`, `remote-dwm` và helper scripts (`rofi-launcher`, `fcitx-toggle`, `remote-dwm-build`, `remote-dwm-session`, `remote-dwm-setup`, `remote-dwm-direct-ip`).
+- `pkgs/remote-dwm.csv` + các module `x11/`, `suckless/`, `rofi/`, `input-method/`, `fontconfig/`, `remote-dwm/` — chỉ có trên nhánh `remote-dwm` (không được `ks` cài).
+- Stow packages: `shell`, `git`, `tmux`, `nvim`, `lf`, `scripts`; trên nhánh `remote-dwm` thêm `x11`, `suckless`, `rofi`, `input-method`, `fontconfig`, `remote-dwm` và helper scripts (`rofi-launcher`, `fcitx-toggle`, `remote-dwm-build`, `remote-dwm-session`, `remote-dwm-setup`, `remote-dwm-direct-ip`, `remote-dwm-font`).
 
 ## Kiểm tra sau cài
 

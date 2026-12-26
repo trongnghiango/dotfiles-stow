@@ -192,15 +192,18 @@ done
 log "packages installed and verified"
 
 log "step 5: stow modules"
-install -d -m 700 "$HOME/.local/src" "$HOME/.local/bin" "$HOME/.config/x11" "$HOME/.config/rofi" "$HOME/.config/fcitx5" "$HOME/.config/fcitx5/conf" "$HOME/.config/systemd/user"
-for pkg in suckless x11 rofi input-method remote-dwm scripts; do
+install -d -m 700 "$HOME/.local/src" "$HOME/.local/bin" "$HOME/.config/x11" "$HOME/.config/rofi" "$HOME/.config/fcitx5" "$HOME/.config/fcitx5/conf" "$HOME/.config/fontconfig" "$HOME/.config/fontconfig/conf.d" "$HOME/.config/systemd/user"
+for pkg in suckless x11 rofi input-method fontconfig remote-dwm scripts; do
   log "stow $pkg"
   (cd "$DOTFILES_DIR" && ./scripts/.local/bin/stow-safe "$pkg")
 done
-for path in "$HOME/.config/x11/xinitrc" "$HOME/.config/rofi/launcher.rasi" "$HOME/.config/fcitx5/profile" "$HOME/.config/systemd/user/remote-dwm-display.service" "$HOME/.local/bin/remote-dwm-build" "$HOME/.local/bin/remote-dwm-session"; do
+for path in "$HOME/.config/x11/xinitrc" "$HOME/.config/rofi/launcher.rasi" "$HOME/.config/fcitx5/profile" "$HOME/.config/fontconfig/conf.d/10-user.conf" "$HOME/.config/systemd/user/remote-dwm-display.service" "$HOME/.local/bin/remote-dwm-build" "$HOME/.local/bin/remote-dwm-session" "$HOME/.local/bin/remote-dwm-font"; do
   [ -L "$path" ] || die "stow verification failed, not a symlink: $path"
 done
 log "stow modules verified"
+
+log "step 5b: install the 4 common JetBrainsMono Nerd Font variants"
+"$HOME/.local/bin/remote-dwm-font" --yes
 
 log "step 6: build/install dwm dmenu st dwmblocks"
 "$HOME/.local/bin/remote-dwm-build" --check

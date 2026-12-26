@@ -13,7 +13,8 @@ Thành phần tối thiểu:
 - `rofi/` — config + palette tĩnh `colors.rasi`, dùng `rofi-launcher`;
 - `input-method/` — `fcitx5` + `fcitx5-bamboo` (Telex, Unicode) và profile mặc định;
 - `remote-dwm/` — systemd user unit cho `Xvfb+dwm` và RustDesk `--server`;
-- `scripts/` — thêm `rofi-launcher`, `fcitx-toggle`, `remote-dwm-build`, `remote-dwm-session`, `remote-dwm-setup`, `remote-dwm-direct-ip`;
+- `fontconfig/` — map `monospace` sang `JetBrainsMono Nerd Font` (module layout từ `main`);
+- `scripts/` — thêm `rofi-launcher`, `fcitx-toggle`, `remote-dwm-build`, `remote-dwm-session`, `remote-dwm-setup`, `remote-dwm-direct-ip`, `remote-dwm-font`;
 - `firefox-esr` (Mozilla `.deb`, không dùng snap) để dùng DSH Web GUI;
 - `rustdesk` — RustDesk 1.5.5 `.deb` chính thức, ưu tiên kết nối direct IP qua Tailscale.
 
@@ -32,13 +33,32 @@ cd ~/.dotfiles   # nhánh remote-dwm
 - `--check`: kiểm tra sức khỏe Docker/SSH/Tailscale/netplan, tải + verify SHA256 2 `.deb` vào
   `~/.cache/remote-dwm/pkgs`, chạy `apt-get -s`; từ chối nếu có gỡ gói, upgrade lạ, quá 296 gói
   mới, hoặc đụng Docker/containerd/network-manager. Không cài/stow/build/bật service.
-- Run thật: hỏi xác nhận, `sudo -v`, cài gói + 2 `.deb`, tắt `rustdesk.service` root, stow 6 module,
-  build 4 tool, bật 2 user service, `enable-linger`, rồi kiểm tra lại health.
+- Run thật: hỏi xác nhận, `sudo -v`, cài gói + 2 `.deb`, tắt `rustdesk.service` root, stow 7 module,
+  cài 4 biến thể JetBrainsMono Nerd Font, build 4 tool, bật 2 user service, `enable-linger`, rồi
+  kiểm tra lại health.
 - Có thể dùng `--yes` để bỏ prompt xác nhận (vẫn cần nhập mật khẩu `sudo`).
 - Script phải chạy bởi user vios (không root), từ chối nếu branch không phải `remote-dwm` hoặc
   health check trước/sau lỗi.
 
 Các lệnh thủ công bên dưới là chi tiết từng bước tương ứng để đối chiếu/debug.
+
+## Font chữ & biểu tượng (tối giản)
+
+Font trong ảnh là **JetBrainsMono Nerd Font** (bản Nerd Fonts `v3.5.1`, cùng font local
+`ttf-jetbrains-mono-nerd-basic`). Không cài cả 98 biến thể; chỉ lấy 4 biến thể phổ biến:
+`Regular`, `Bold`, `Italic`, `BoldItalic` từ raw Nerd Fonts v3.5.1 (SHA256 được pin trong
+script), cài vào `~/.local/share/fonts/JetBrainsMonoNerdFont`.
+
+```bash
+cd ~/.dotfiles
+./scripts/.local/bin/remote-dwm-font --check
+./scripts/.local/bin/remote-dwm-font --yes
+```
+
+Script không cần sudo: tải 4 TTF, verify SHA256, stow module `fontconfig`, chạy `fc-cache`,
+kiểm tra `fc-match monospace` ra `JetBrainsMono Nerd Font`, rồi restart
+`remote-dwm-display.service` + `rustdesk-headless.service` để session lấy font mới (RustDesk
+sẽ ngắt kết nối tạm thời khi restart).
 
 ## Bật direct IP qua Tailscale + UFW an toàn (khuyến nghị)
 
@@ -107,9 +127,9 @@ file runtime vào các thư mục này):
 
 ```bash
 install -d -m 700 ~/.local/src ~/.local/bin ~/.config/x11 ~/.config/rofi \
-  ~/.config/fcitx5 ~/.config/fcitx5/conf ~/.config/systemd/user
+  ~/.config/fcitx5 ~/.config/fcitx5/conf ~/.config/fontconfig ~/.config/fontconfig/conf.d ~/.config/systemd/user
 cd ~/.dotfiles-remote-dwm   # hoặc ~/.dotfiles trên nhánh remote-dwm
-for pkg in suckless x11 rofi input-method remote-dwm scripts; do
+for pkg in suckless x11 rofi input-method fontconfig remote-dwm scripts; do
   ./scripts/.local/bin/stow-safe "$pkg"
 done
 ```

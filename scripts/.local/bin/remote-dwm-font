@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# remote-dwm-font — install only the 4 common JetBrainsMono Nerd Font 3.5.1 variants
+# Regular, Bold, Italic, BoldItalic (user-local, no sudo needed).
+# Also stows the main-style fontconfig module so 'monospace' resolves to it.
+# ==============================================================================
+set -Eeuo pipefail
+
+trap 'printf "[ERROR] failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+
+usage() {
+  echo "Usage: remote-dwm-font [--check|--yes|--help]"
+  echo "  --check  verify/print planned font files; no changes"
+  echo "  --yes    apply without confirmation prompt"
+}
+
+MODE=apply
+AUTO_YES=0
+case "${1:-}" in
+  --check) MODE=check ;;
+  --yes) AUTO_YES=1 ;;
+  --help|-h) usage; exit 0 ;;
+  "") ;;
+  *) usage >&2; exit 2 ;;
+esac
+if [ $# -gt 1 ]; then usage >&2; exit 2; fi
+if [ "$(id -u)" -eq 0 ]; then
+  printf '[remote-dwm-font] ERROR: run as the vios user, not root\n' >&2; exit 1
+fi
+
+_SCRIPT_REAL="$(readlink -f "${BASH_SOURCE[0]}")"
+_SCRIPT_DIR="$(cd "$(dirname "$_SCRIPT_REAL")" && pwd)"
+DOTFILES_DIR="$(cd "$_SCRIPT_DIR/../../.." && pwd)"
+FONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/JetBrainsMonoNerdFont"
+BASE_URL="https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/patched-fonts/JetBrainsMono/Ligatures"
+VARIANTS=(Regular Bold Italic BoldItalic)
+HASHES=(
+  "1c680e8cde9fcf8b88a5605ce8d1fb94dd3fb15841f7ca7bf4c55664855e5611"
+  "e490660ad75e0b152c93b1604c2ea1a4ea675f1b8a3fe0d005b1998568f99f1f"
+  "71d5466cc3ab31bee38b4e2c5cc99c2b41a749c4973ed4579b814ec992b0738e"
+  "19a2e3af8ccf99954941ea07e0a29df27574500f12016d86d6c4c059b825ffe1"
+)
+
+log() { printf '[remote-dwm-font] %s\n' "$*"; }
+die() { printf '[remote-dwm-font] ERROR: %s\n' "$*" >&2; exit 1; }
+
+branch="$(git -C "$DOTFILES_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+[ "$branch" = "remote-dwm" ] || die "expected branch remote-dwm, got: ${branch:-unknown}"
+command -v curl >/dev/null 2>&1 || die "curl not found"
+command -v sha256sum >/dev/null 2>&1 || die "sha256sum not found"
+command -v fc-cache >/dev/null 2>&1 || die "fc-cache not found"
+command -v fc-match >/dev/null 2>&1 || die "fc-match not found"
+[ -d "$DOTFILES_DIR/fontconfig" ] || die "missing fontconfig module"
+
+font_ok() {
+  local name="$1" hash="$2" file="$FONT_DIR/JetBrainsMonoNerdFont-$name.ttf"
+  [ -f "$file" ] && printf '%s  %s\n' "$hash" "$file" | sha256sum -c --status - 2>/dev/null
+}
+
+log "step 1: check 4 common variants in $FONT_DIR"
+missing=0
+for i in "${!VARIANTS[@]}"; do
+  v="${VARIANTS[$i]}"; h="${HASHES[$i]}"
+  if font_ok "$v" "$h"; then
+    log "already installed+verified: JetBrainsMonoNerdFont-$v.ttf"
+  else
+    log "missing or mismatched: JetBrainsMonoNerdFont-$v.ttf"
+    missing=$((missing + 1))
+  fi
+done
+
+if [ "$MODE" = check ]; then
+  log "--check: would install $missing missing variant(s) from $BASE_URL (only Regular/Bold/Italic/BoldItalic)"
+  log "--check: would stow module fontconfig and run fc-cache -f"
+  log "--check: would restart remote-dwm-display.service and rustdesk-headless.service"
+  log "--check complete; no changes made"
+  exit 0
+fi
+
+if [ "$AUTO_YES" -ne 1 ]; then
+  [ -t 0 ] || die "interactive terminal required (or pass --yes)"
+  printf 'Install 4 JetBrainsMono Nerd Font variants and stow fontconfig module? [y/N] '
+  read -r answer
+  case "$answer" in y|Y|yes|YES) ;; *) die "aborted by user" ;; esac
+fi
+
+install -d -m 755 "$FONT_DIR"
+for i in "${!VARIANTS[@]}"; do
+  v="${VARIANTS[$i]}"; h="${HASHES[$i]}"
+  file="$FONT_DIR/JetBrainsMonoNerdFont-$v.ttf"
+  if font_ok "$v" "$h"; then continue; fi
+  tmp="$FONT_DIR/.JetBrainsMonoNerdFont-$v.ttf.tmp.$$"
+  rm -f "$tmp"
+  log "downloading $v ..."
+  curl -fsSL --retry 3 --connect-timeout 15 -o "$tmp" "$BASE_URL/JetBrainsMonoNerdFont-$v.ttf" || { rm -f "$tmp"; die "download failed: $v"; }
+  if ! printf '%s  %s\n' "$h" "$tmp" | sha256sum -c --status - 2>/dev/null; then
+    rm -f "$tmp"
+    die "SHA256 mismatch for $v"
+  fi
+  chmod 644 "$tmp"
+  mv -f "$tmp" "$file"
+  log "installed: JetBrainsMonoNerdFont-$v.ttf"
+done
+
+log "step 2: stow fontconfig module and refresh font cache"
+install -d -m 700 "$HOME/.config/fontconfig" "$HOME/.config/fontconfig/conf.d"
+if [ -L "$HOME/.config/fontconfig/conf.d/10-user.conf" ] && [ -L "$HOME/.config/fontconfig/fonts.conf" ]; then
+  log "fontconfig module already stowed"
+else
+  (cd "$DOTFILES_DIR" && ./scripts/.local/bin/stow-safe fontconfig)
+fi
+fc-cache -f "$FONT_DIR" >/dev/null 2>&1 || true
+fc-cache -f >/dev/null 2>&1 || true
+match="$(fc-match monospace 2>/dev/null || true)"
+printf '%s\n' "$match"
+printf '%s\n' "$match" | grep -qi 'JetBrainsMono Nerd Font' || die "fc-match monospace did not resolve to JetBrainsMono Nerd Font"
+log "fontconfig monospace resolves to JetBrainsMono Nerd Font"
+
+log "step 3: restart Xvfb/dwm session and RustDesk server"
+if systemctl --user is-active --quiet remote-dwm-display.service; then
+  systemctl --user restart remote-dwm-display.service
+fi
+if systemctl --user is-active --quiet rustdesk-headless.service; then
+  systemctl --user restart rustdesk-headless.service
+fi
+for _ in $(seq 1 50); do pgrep -x dwm >/dev/null 2>&1 && break; sleep 0.2; done
+pgrep -x dwm >/dev/null 2>&1 || die "dwm did not restart"
+systemctl --user is-active --quiet remote-dwm-display.service || die "remote-dwm-display.service is not active"
+systemctl --user is-active --quiet rustdesk-headless.service || die "rustdesk-headless.service is not active"
+log "DONE: only 4 common variants installed; session restarted"
