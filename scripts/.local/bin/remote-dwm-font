@@ -53,7 +53,9 @@ command -v fc-match >/dev/null 2>&1 || die "fc-match not found"
 [ -d "$DOTFILES_DIR/fontconfig" ] || die "missing fontconfig module"
 
 font_ok() {
-  local name="$1" hash="$2" file="$FONT_DIR/JetBrainsMonoNerdFont-$name.ttf"
+  local name="$1"
+  local hash="$2"
+  local file="$FONT_DIR/JetBrainsMonoNerdFont-$name.ttf"
   [ -f "$file" ] && printf '%s  %s\n' "$hash" "$file" | sha256sum -c --status - 2>/dev/null
 }
 
