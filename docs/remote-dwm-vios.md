@@ -13,13 +13,32 @@ Thành phần tối thiểu:
 - `rofi/` — config + palette tĩnh `colors.rasi`, dùng `rofi-launcher`;
 - `input-method/` — `fcitx5` + `fcitx5-bamboo` (Telex, Unicode) và profile mặc định;
 - `remote-dwm/` — systemd user unit cho `Xvfb+dwm` và RustDesk `--server`;
-- `scripts/` — thêm `rofi-launcher`, `fcitx-toggle`, `remote-dwm-build`, `remote-dwm-session`;
+- `scripts/` — thêm `rofi-launcher`, `fcitx-toggle`, `remote-dwm-build`, `remote-dwm-session`, `remote-dwm-setup`;
 - `firefox-esr` (Mozilla `.deb`, không dùng snap) để dùng DSH Web GUI;
 - `rustdesk` — RustDesk 1.5.5 `.deb` chính thức, ưu tiên kết nối direct IP qua Tailscale.
 
 `server-minimal` (Docker CE, container `deepseek-agent`, SSH, netplan, Tailscale) không bị sửa.
 Không chạy `install_debian.sh`; không chạy `ka-setup-server` nguyên bản trên vios.
 Không commit/push nếu chưa có xác nhận của chủ repo.
+
+## Chạy tuần tự bằng script an toàn (khuyến nghị)
+
+```bash
+cd ~/.dotfiles   # nhánh remote-dwm
+./scripts/.local/bin/remote-dwm-setup --check
+./scripts/.local/bin/remote-dwm-setup
+```
+
+- `--check`: kiểm tra sức khỏe Docker/SSH/Tailscale/netplan, tải + verify SHA256 2 `.deb` vào
+  `~/.cache/remote-dwm/pkgs`, chạy `apt-get -s`; từ chối nếu có gỡ gói, upgrade lạ, quá 296 gói
+  mới, hoặc đụng Docker/containerd/network-manager. Không cài/stow/build/bật service.
+- Run thật: hỏi xác nhận, `sudo -v`, cài gói + 2 `.deb`, tắt `rustdesk.service` root, stow 6 module,
+  build 4 tool, bật 2 user service, `enable-linger`, rồi kiểm tra lại health.
+- Có thể dùng `--yes` để bỏ prompt xác nhận (vẫn cần nhập mật khẩu `sudo`).
+- Script phải chạy bởi user vios (không root), từ chối nếu branch không phải `remote-dwm` hoặc
+  health check trước/sau lỗi.
+
+Các lệnh thủ công bên dưới là chi tiết từng bước tương ứng để đối chiếu/debug.
 
 ## Tệp ngoài APT (tải và kiểm SHA256 trước khi cài)
 

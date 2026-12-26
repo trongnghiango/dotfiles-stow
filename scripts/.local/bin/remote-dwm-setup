@@ -1,0 +1,243 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# remote-dwm-setup — safe, sequential setup for the remote-dwm branch on vios
+# Usage:
+#   remote-dwm-setup --check   # verify prerequisites, fetch/check .debs, simulate APT only
+#   remote-dwm-setup --yes     # run all steps without interactive confirmation
+#   remote-dwm-setup           # run all steps with confirmation prompt
+# Steps:
+#   1. preflight health + branch/module checks
+#   2. download and verify RustDesk + Firefox ESR .debs into ~/.cache
+#   3. apt-get -s plan, require 0 removals and no Docker/network-manager changes
+#   4. install APT packages + 2 .debs, disable root rustdesk.service
+#   5. stow suckless x11 rofi input-method remote-dwm scripts
+#   6. build/install dwm dmenu st dwmblocks
+#   7. enable remote-dwm-display.service + rustdesk-headless.service
+#   8. enable-linger and verify Docker/SSH/Tailscale/display/services
+# ==============================================================================
+set -Eeuo pipefail
+
+trap 'printf "[ERROR] failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+
+usage() {
+  echo "Usage: remote-dwm-setup [--check|--yes|--help]"
+  echo "  --check  dry-run: verify, fetch/cache external .debs, simulate APT; no install"
+  echo "  --yes    run all steps without the confirmation prompt"
+}
+
+MODE=apply
+AUTO_YES=0
+case "${1:-}" in
+  --check) MODE=check ;;
+  --yes) AUTO_YES=1 ;;
+  --help|-h) usage; exit 0 ;;
+  "") ;;
+  *) usage >&2; exit 2 ;;
+esac
+if [ $# -gt 1 ]; then usage >&2; exit 2; fi
+
+_SCRIPT_REAL="$(readlink -f "${BASH_SOURCE[0]}")"
+_SCRIPT_DIR="$(cd "$(dirname "$_SCRIPT_REAL")" && pwd)"
+DOTFILES_DIR="$(cd "$_SCRIPT_DIR/../../.." && pwd)"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/remote-dwm/pkgs"
+EXPECTED_MAX_NEW=296
+APT_PKGS=()
+
+DEB_NAME=("rustdesk-1.5.5-x86_64.deb" "firefox-esr_153.9.0esr~build1_amd64.deb")
+DEB_URL=(
+  "https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.deb"
+  "https://packages.mozilla.org/apt/pool/mozilla/firefox-esr_153.9.0esr~build1_amd64_29415b408ad68558ecf4dc0726f2539a.deb"
+)
+DEB_SHA=(
+  "351ad84e10042e061170287ef5332c9fd8d2c8a41596441ea1fefbc452f4f26f"
+  "e021b1d30e3f6ec584c39a468d6ad79ba391d8c221e7e4de6db371e7ce660a8e"
+)
+
+log()  { printf '[remote-dwm-setup] %s\n' "$*"; }
+die()  { printf '[remote-dwm-setup] ERROR: %s\n' "$*" >&2; exit 1; }
+
+command -v apt-get >/dev/null 2>&1 || die "apt-get not found"
+command -v git >/dev/null 2>&1 || die "git not found"
+command -v curl >/dev/null 2>&1 || die "curl not found"
+command -v awk >/dev/null 2>&1 || die "awk not found"
+command -v sha256sum >/dev/null 2>&1 || die "sha256sum not found"
+command -v sudo >/dev/null 2>&1 || die "sudo not found"
+
+if [ "$(id -u)" -eq 0 ]; then
+  die "run as the vios user, not root (script uses sudo where needed)"
+fi
+
+branch="$(git -C "$DOTFILES_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+[ "$branch" = "remote-dwm" ] || die "expected dotfiles branch remote-dwm, got: ${branch:-unknown} ($DOTFILES_DIR)"
+[ -f "$DOTFILES_DIR/pkgs/remote-dwm.csv" ] || die "missing pkgs/remote-dwm.csv"
+for module in suckless x11 rofi input-method remote-dwm scripts; do
+  [ -d "$DOTFILES_DIR/$module" ] || die "missing module directory: $module"
+done
+for tool in dwm dmenu st dwmblocks; do
+  [ -d "$DOTFILES_DIR/suckless/.local/src/$tool" ] || die "missing suckless source: $tool"
+done
+[ -x "$DOTFILES_DIR/scripts/.local/bin/remote-dwm-build" ] || die "missing remote-dwm-build"
+[ -x "$DOTFILES_DIR/scripts/.local/bin/remote-dwm-session" ] || die "missing remote-dwm-session"
+[ -x "$DOTFILES_DIR/scripts/.local/bin/stow-safe" ] || die "missing stow-safe"
+
+mapfile -t APT_PKGS < <(awk -F, '!/^#/ && NF >= 2 && $1 != "E" && $2 != "" {print $2}' "$DOTFILES_DIR/pkgs/remote-dwm.csv")
+((${#APT_PKGS[@]} > 0)) || die "no APT packages parsed from pkgs/remote-dwm.csv"
+log "branch=$branch packages=${#APT_PKGS[@]} external_debs=${#DEB_NAME[@]}"
+
+health_check() {
+  local ok=0
+  if docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null | grep -qE '^deepseek-agent[[:space:]].*Up[[:space:]]'; then
+    log "health: deepseek-agent Up"
+  else
+    log "health: ERROR deepseek-agent is not Up"
+    ok=1
+  fi
+  if systemctl is-active --quiet ssh 2>/dev/null || systemctl is-active --quiet sshd 2>/dev/null; then
+    log "health: ssh active"
+  else
+    log "health: ERROR ssh is not active"
+    ok=1
+  fi
+  if ip -brief addr show tailscale0 2>/dev/null | grep -q '100\.102\.164\.93'; then
+    log "health: tailscale0 100.102.164.93 present"
+  else
+    log "health: ERROR tailscale0 100.102.164.93 missing"
+    ok=1
+  fi
+  if [ -e /etc/netplan/00-installer-config.yaml ]; then
+    log "health: netplan config present"
+  else
+    log "health: ERROR netplan config missing"
+    ok=1
+  fi
+  return "$ok"
+}
+
+log "step 1: preflight health check"
+health_check || die "preflight health check failed; refusing to change the system"
+
+fetch_debs() {
+  install -d -m 700 "$CACHE_DIR"
+  local i name url sha dest tmp
+  for i in "${!DEB_NAME[@]}"; do
+    name="${DEB_NAME[$i]}"; url="${DEB_URL[$i]}"; sha="${DEB_SHA[$i]}"
+    dest="$CACHE_DIR/$name"
+    if [ -f "$dest" ] && printf '%s  %s\n' "$sha" "$dest" | sha256sum -c --status - 2>/dev/null; then
+      log "deb cached+verified: $name"
+      continue
+    fi
+    tmp="$CACHE_DIR/.$name.tmp.$$"
+    rm -f "$tmp"
+    log "downloading: $url"
+    curl -fsSL --retry 3 --connect-timeout 15 -o "$tmp" "$url" || { rm -f "$tmp"; die "download failed: $name"; }
+    if ! printf '%s  %s\n' "$sha" "$tmp" | sha256sum -c --status - 2>/dev/null; then
+      rm -f "$tmp"
+      die "SHA256 mismatch: $name"
+    fi
+    mv -f "$tmp" "$dest"
+    log "deb downloaded+verified: $name"
+  done
+}
+
+log "step 2: fetch/verify external .debs"
+fetch_debs
+DEB_ARGS=()
+for name in "${DEB_NAME[@]}"; do DEB_ARGS+=("$CACHE_DIR/$name"); done
+
+log "step 3: simulate APT installation"
+sim_output="$(apt-get -s install --no-install-recommends "${APT_PKGS[@]}" "${DEB_ARGS[@]}" 2>&1)" || die "apt-get simulation failed"
+summary="$(printf '%s\n' "$sim_output" | grep -E '^[0-9]+ upgraded, [0-9]+ newly installed, [0-9]+ to remove' | tail -1 || true)"
+[ -n "$summary" ] || die "could not parse apt-get simulation summary"
+if [[ "$summary" =~ ^([0-9]+)[[:space:]]upgraded,[[:space:]]([0-9]+)[[:space:]]newly[[:space:]]installed,[[:space:]]([0-9]+)[[:space:]]to[[:space:]]remove ]]; then
+  UPGRADED="${BASH_REMATCH[1]}"; NEW_COUNT="${BASH_REMATCH[2]}"; REMOVE_COUNT="${BASH_REMATCH[3]}"
+else
+  die "unexpected apt-get simulation summary: $summary"
+fi
+log "plan: $summary"
+[ "$UPGRADED" -eq 0 ] || die "refusing unexpected upgrades: $UPGRADED"
+[ "$REMOVE_COUNT" -eq 0 ] || die "refusing plan with package removals: $REMOVE_COUNT"
+[ "$NEW_COUNT" -le "$EXPECTED_MAX_NEW" ] || die "refusing plan larger than expected ($EXPECTED_MAX_NEW): $NEW_COUNT"
+if printf '%s\n' "$sim_output" | grep -qiE 'docker-ce|docker-ce-cli|containerd\.io|docker\.io|network-manager|The following packages will be REMOVED'; then
+  die "refusing plan that touches Docker CE/containerd/network-manager or removes packages"
+fi
+log "plan safety OK (0 removed, no Docker/netplan package changes)"
+
+if [ "$MODE" = check ]; then
+  log "--check: dry-run complete; no packages installed, no stow/build/service changes"
+  exit 0
+fi
+
+if [ "$AUTO_YES" -ne 1 ]; then
+  [ -t 0 ] || die "interactive terminal required for confirmation (or pass --yes)"
+  printf 'Install %s new packages + 2 .debs, stow modules, build tools, enable user services? [y/N] ' "$NEW_COUNT"
+  read -r answer
+  case "$answer" in y|Y|yes|YES) ;; *) die "aborted by user" ;; esac
+fi
+
+log "step 4: authenticate sudo and install packages"
+sudo -v || die "sudo authentication failed"
+sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${APT_PKGS[@]}" "${DEB_ARGS[@]}"
+sudo systemctl disable --now rustdesk.service 2>/dev/null || true
+
+missing=()
+for pkg in "${APT_PKGS[@]}"; do
+  status="$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)"
+  [[ "$status" == *"install ok installed"* ]] || missing+=("$pkg")
+done
+((${#missing[@]} == 0)) || die "packages missing after install: ${missing[*]}"
+for pkg in rustdesk firefox-esr; do
+  status="$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)"
+  [[ "$status" == *"install ok installed"* ]] || die "external .deb not installed: $pkg"
+done
+log "packages installed and verified"
+
+log "step 5: stow modules"
+install -d -m 700 "$HOME/.local/src" "$HOME/.local/bin" "$HOME/.config/x11" "$HOME/.config/rofi" "$HOME/.config/fcitx5" "$HOME/.config/fcitx5/conf" "$HOME/.config/systemd/user"
+for pkg in suckless x11 rofi input-method remote-dwm scripts; do
+  log "stow $pkg"
+  (cd "$DOTFILES_DIR" && ./scripts/.local/bin/stow-safe "$pkg")
+done
+for path in "$HOME/.config/x11/xinitrc" "$HOME/.config/rofi/launcher.rasi" "$HOME/.config/fcitx5/profile" "$HOME/.config/systemd/user/remote-dwm-display.service" "$HOME/.local/bin/remote-dwm-build" "$HOME/.local/bin/remote-dwm-session"; do
+  [ -L "$path" ] || die "stow verification failed, not a symlink: $path"
+done
+log "stow modules verified"
+
+log "step 6: build/install dwm dmenu st dwmblocks"
+"$HOME/.local/bin/remote-dwm-build" --check
+"$HOME/.local/bin/remote-dwm-build"
+for bin in dwm dmenu st dwmblocks; do
+  [ -x "/usr/local/bin/$bin" ] || die "missing installed binary: /usr/local/bin/$bin"
+done
+log "built binaries verified in /usr/local/bin"
+
+log "step 7: enable user services"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+AUTH_FILE="$RUNTIME_DIR/remote-dwm/Xauthority"
+"$HOME/.local/bin/remote-dwm-session" --check
+systemctl --user daemon-reload
+systemctl --user enable --now remote-dwm-display.service
+display_ready() { DISPLAY=:1 XAUTHORITY="$AUTH_FILE" xdpyinfo >/dev/null 2>&1; }
+for _ in $(seq 1 50); do display_ready && break; sleep 0.2; done
+display_ready || die "Xvfb display :1 did not become ready"
+systemctl --user enable --now rustdesk-headless.service
+for _ in $(seq 1 50); do
+  if systemctl --user is-active --quiet rustdesk-headless.service && pgrep -f 'rustdesk.*--server' >/dev/null 2>&1; then break; fi
+  sleep 0.2
+done
+systemctl --user is-active --quiet rustdesk-headless.service || die "rustdesk-headless.service is not active"
+pgrep -f 'rustdesk.*--server' >/dev/null 2>&1 || die "rustdesk --server is not running"
+
+log "step 8: enable-linger and verify health"
+sudo loginctl enable-linger "$USER"
+linger="$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || true)"
+[ "$linger" = "yes" ] || die "enable-linger verification failed: '$linger'"
+for _ in $(seq 1 50); do pgrep -x dwm >/dev/null 2>&1 && break; sleep 0.2; done
+pgrep -x dwm >/dev/null 2>&1 || die "dwm is not running on display :1"
+for _ in $(seq 1 50); do pgrep -x fcitx5 >/dev/null 2>&1 && pgrep -x dwmblocks >/dev/null 2>&1 && break; sleep 0.2; done
+pgrep -x fcitx5 >/dev/null 2>&1 || die "fcitx5 is not running in the session"
+pgrep -x dwmblocks >/dev/null 2>&1 || die "dwmblocks is not running in the session"
+health_check || die "post-install health check failed; inspect Docker/SSH/netplan immediately"
+systemctl --user is-active --quiet remote-dwm-display.service || die "remote-dwm-display.service stopped"
+systemctl --user is-active --quiet rustdesk-headless.service || die "rustdesk-headless.service stopped"
+log "ALL STEPS COMPLETE"
+log "next: configure RustDesk password/direct-IP via Tailscale; do not open VNC/RDP ports"
