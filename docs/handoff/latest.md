@@ -1,12 +1,14 @@
-# Handoff — Debian server baseline: open decisions after the "one config" experiment
+# Context Handoff — Create remote-dwm branch and implement minimal dwm remote access on vios
 
 ## Focus
 
-Next session **decides**, it does not implement. Open questions on the Debian 13 server
-(HP ProDesk 400 G5, `192.168.1.56`): one shell for both machines (bash vs zsh), one neovim
-baseline (full everywhere vs runtime gates), whether tmux belongs on the server, and which
-automation is worth keeping. The user explicitly rejected further config churn and adopted
-the Unix philosophy as the design rule: fix the machine, not the config.
+Next session creates branch `remote-dwm` from `server-minimal@9452dbb` in the dotfiles-stow
+workspace and implements a minimal X11/dwm environment for headless remote access to `vios`
+(`100.102.164.93`, Ubuntu 26.04.1). Target: a new stow package built from `main`'s
+`dwm`/`dmenu`/`st` sources with desktop daemons stripped, launched through TigerVNC (Xvnc)
+bound to localhost and reached via the existing `ssh vios` key tunnel. `server-minimal` and
+`main` stay untouched; the existing Docker CE bot, SSH access and netplan networking on vios
+must keep working.
 
 ## Handoff reason
 
@@ -14,139 +16,147 @@ the Unix philosophy as the design rule: fix the machine, not the config.
 
 ## Repo state
 
-- Repo: `~/Repos/github.com/trongnghiango/dotfiles-stow`
-- Branch: `server-minimal`, HEAD: `18d3945` (`chore(scripts): add nvim-sync-check and document single-source nvim rule`)
-- `git status --short --branch` → `## server-minimal...origin/server-minimal` (clean, synced, nothing staged)
-- Target host `~/.dotfiles` also at `18d3945` (pulled with `--ff-only --no-rebase`)
-- `stash@{0}` exists but belongs to `phase4-bulletproof-updates` — out of scope, do not touch
+- **Branch**: `server-minimal` — ahead `0`, behind `0` vs upstream
+- **HEAD**: `9452dbba88cc7625cf8d7a5bad141371971df628` — `docs(handoff): rewrite handoff for Debian server open decisions`
+- **Tree SHA**: `573a9270b44ef37a034924a57db2fd5071356c42`
+- **Dirty**: `clean` when anchors were captured; after this handoff was written, `git status --porcelain` shows `?? docs/handoff/2026-12-26-130656_handoff-remote-dwm.md` and ` M docs/handoff/latest.md`
 
 ## State
 
-The ProDesk runs Debian 13 (kernel `6.12.118+deb13-amd64`, root `/dev/sda2`, no swap partition)
-with `ks` applied: 91 packages installed, zRAM 15.5 GiB zstd active, sysctl/THP/I-O scheduler
-written and applied, `docker.socket` enabled (daemon on demand), UFW active (22/80/443),
-fail2ban `sshd` jail active, dotfiles stowed from `~/.dotfiles`. Neovim uses a single shared
-config now: `nvim/.config/nvim/lua/core/env.lua` derives `remote` (SSH/headless), `full`
-(desktop vs server) and `use_osc52`; verified on host as `remote=true full=false osc52=true`.
-The user then stopped implementation: the gates that made one config fit both machines are
-seen as cognitive load, and the preferred fix is to remove the machine difference itself
-(install `nodejs`/`npm`, put `nvim` in `/usr/local/bin`, pick one shell) rather than keep
-branching logic. Nothing was changed after that decision.
+The workspace repo is on `server-minimal`, clean, and has no `remote-dwm` branch yet. The audit
+is complete and recorded in
+`/home/ka/Repos/github.com/trongnghiango/quan-ly-may-chu/docs/audit-vios-dwm-remote.md`;
+no implementation has started and vios was not modified. On vios, `/home/vios/.dotfiles` is a
+clone of `server-minimal` at `9452dbb`, SSH key login via local alias `vios` works
+(`~/.ssh/id_ed25519_vios`), the host is headless (no display manager, Xorg or Wayland), and the
+Docker CE container `deepseek-agent` is running. Ubuntu 26.04 has `dwm 6.8-1`,
+`tigervnc-standalone-server 1.15.0`, `xrdp`, `xorg` and fonts; a simulated minimal
+TigerVNC+dwm+xterm+font install adds 59 packages with 0 removals.
+
+## Contract & Invariants
+
+- `server-minimal` is CLI-only; its `AGENTS.md` rule 7 forbids X11/window managers on that
+  branch — adding dwm there breaks the branch contract and the audit/guard expectations.
+- `main` owns the dwm/dmenu/st/x11 desktop assets and must not be modified — remote-dwm
+  cherry-picks only the minimal subset from it.
+- `remote-dwm` starts from `server-minimal@9452dbb` (tree
+  `573a9270b44ef37a034924a57db2fd5071356c42`) — a different base or tree means stop and
+  reconcile before editing.
+- Stow changes are made in repo files and reapplied with `stow-safe`; never edit stow symlinks
+  in `$HOME` directly — that breaks the stow invariant.
+- On vios, keep `docker-ce*`, `containerd.io` and the running `deepseek-agent` container;
+  `ka-setup-server` must not be run unmodified — its package list replaces Docker CE with
+  `docker.io` and disables `docker.service`.
+- On vios, preserve tailnet/SSH reachability first: never run `install_debian.sh` (it wipes the
+  target disk), and do not enable UFW without keeping SSH/22 and `tailscale0` allowed —
+  otherwise remote access can be lost.
+- Remote desktop transport is bound to localhost/Tailscale only; no public VNC/RDP ports —
+  exposing VNC/RDP to LAN/Internet is forbidden.
+- No commits or pushes without explicit user consent — repo history and remote branch state
+  must stay reversible.
+- Secrets (vios password, private keys) never go into the repo or handoff — use the `vios` SSH
+  alias and existing key.
 
 ## Verification
 
-Last known result: **PASS**
-
-```bash
-cd ~/Repos/github.com/trongnghiango/dotfiles-stow
-git rev-parse --short HEAD              # 18d3945
-git status --short                      # (empty)
-./scripts/.local/bin/agent-guard        # All agent-safety checks passed (0 warning(s))
-bash -n scripts/.local/bin/*            # OK for agent-guard, ka-setup-server, ks, nvim-sync-check, stow-safe
-
-# target host (agent must NOT run these; user runs them)
-ssh prodesk 'uname -r; findmnt -no SOURCE /; free -h | sed -n 3p'          # 6.12.118+deb13-amd64 | /dev/sda2 | Swap 15Gi (zram)
-ssh prodesk 'systemctl --failed --no-legend; systemctl is-active docker.socket fail2ban'
-ssh prodesk 'nvim --headless -u NONE --cmd "set rtp^=$HOME/.config/nvim" -c "lua local e=require(\"core.env\"); print(e.remote, e.full, e.use_osc52)" -c q'
-# expected: true false true
-```
+- **Last known result**: `PASS` — preflight `git switch server-minimal`; tree SHA matched
+  `573a9270b44ef37a034924a57db2fd5071356c42`; no code tests were run (audit-only session).
+- **Re-verify command**: `cd /home/ka/Repos/github.com/trongnghiango/dotfiles-stow && git rev-parse --abbrev-ref HEAD && git rev-parse HEAD && git rev-parse HEAD^{tree} && git status --porcelain=v1 --untracked-files=all` — expect branch `server-minimal`, HEAD/tree above, clean before the next edit; then `ssh -F ~/.ssh/config vios 'git -C ~/.dotfiles rev-parse --short HEAD; docker ps --format "{{.Names}} {{.Status}}"'` — expect `9452dbb` and `deepseek-agent Up ...`.
+- **Not run this session**: implementation, package installs, VNC/X11 tests, `ks` and
+  `install_debian.sh` (audit-only; vios untouched).
 
 ## Constraints
 
-- **Guide-only for the ProDesk from now on**: the agent must not run commands on the host,
-  only supply commands/scripts and interpret real output pasted back.
-- **CẤM ghi BIOS từ xa** (`/sys/class/firmware-attributes/hp-bioscfg/**`): a write triggers
-  Physical Presence, the next boot asks for a 4-digit code and halts without a human.
-- **CẤM** `parted`/`wipefs`/`mkfs`/`sgdisk --zap-all` unless the user names the exact target
-  disk and accepts data loss explicitly.
-- **Do not reinstall this host with `install_debian.sh`**; the standard path is
-  `docs/manual-install-debian.md`.
-- **No commit and no push without explicit consent**; branch `main` must not be touched
-  without an explicit request (git-guardian R1).
-- **No new abstraction layers** to paper over machine differences (user decision):
-  prefer changing the machine over adding gates, env vars or sync scripts.
-- Never edit files that are stow symlinks; change the repo file and re-stow.
-- Replies to the user in Vietnamese; code, commits and this document in English.
+- Local SSH must use `ssh -F ~/.ssh/config vios` while
+  `/etc/ssh/ssh_config.d/20-omarchy-keepalive.conf` is owned by `nobody`; plain `ssh vios` fails
+  with a bad-owner/permissions error.
+- On vios, sudo requires an interactive password; it is not stored here, so the user must be
+  available for install steps.
+- Do not run `install_debian.sh` or unmodified `ka-setup-server` on vios; see the audit report.
+- Keep `server-minimal` and `main` untouched; do not push or deploy without user consent.
+- Vios is shared into the user's Tailscale account from another account; do not alter its
+  Tailscale sharing.
+- Keep `deepseek-agent`, Docker and netplan networking intact; verify them after every
+  provisioning step.
 
 ## Risk context
 
-Tier 3 for anything touching partitions, bootloader, NVRAM or BIOS on this host (no IPMI, no
-KVM; recovery depends on WoL + `After Power Loss = Power On` + a human on site). The work in
-this handoff is Tier 1–2 only: documentation and user-space config. Do not escalate the tier
-without an explicit request.
+- **Current operation**: Tier 1 — handoff docs and branch switch; no service changes.
+- **Next risky operation**: Tier 2 — installing X11/TigerVNC packages and enabling VNC on vios;
+  review the package plan with `apt-get -s` first, keep SSH/Docker/netplan healthy, and use
+  sudo only for apt.
 
 ## Artifacts
 
-- `docs/manual-install-debian.md` — manual A→Z Debian install (the standard path)
-- `docs/homelab-prodesk-400-g5.md` — hardware profile, UEFI decision, BIOS settings table
-- `AGENTS.md` — branch contract; rule 9 currently mandates the single-source `nvim/` + `nvim-sync-check`
-- `nvim/.config/nvim/lua/core/env.lua` — the runtime gates (`remote`, `full`, `use_osc52`)
-- `scripts/.local/bin/nvim-sync-check` — branch-drift guard (may become unnecessary)
-- `scripts/.local/bin/ka-setup-server` (`ks`) — post-install steps, 7 functions
-- `pkgs/server.csv` — 56 packages (still lists `zsh`, `zsh-autosuggestions`, `zsh-syntax-highlighting`)
-- Commits in play: `fdbb96d`, `8d8a22c` (ks PATH + zRAM fixes), `4e69104`, `c8466d2`, `df9bf39`
-  (cleanup, zsh package removed), `dd6e2d0`, `18d3945` (single-source nvim + guard)
+- `/home/ka/Repos/github.com/trongnghiango/quan-ly-may-chu/docs/audit-vios-dwm-remote.md` —
+  deep audit: evidence, package simulations, options.
+- `ssh vios` alias (`~/.ssh/config`, key `~/.ssh/id_ed25519_vios`) — key-only SSH access to the
+  target.
+- `/home/vios/.dotfiles` on vios — deployed `server-minimal` clone at `9452dbb`.
+- `suckless/.local/src/{dwm,dmenu,st}` and `x11/.config/x11/xinitrc*` on `main` — source assets
+  to port minimally.
+- `pkgs/debian.csv` on `main` — X11/dwm dev-dependency reference.
 
 ## Decisions
 
-1. **Manual Debian install is the standard**; `install_debian.sh` stays only as reference.
-2. **No swap partition**, zRAM instead; user chose to keep `ks` defaults (15.5 GiB zstd).
-   Running Kubernetes later requires `swapoff` + removing `/etc/systemd/zram-generator.conf`.
-3. **UFW stays active** with 22/80/443 + fail2ban `sshd`; SSH port is 22.
-4. **Minimal cleanup level 1 is done**: `zsh/` package, `nvim.log`, duplicate handoff,
-   `lf` upstream README removed; `AGENTS.md`/`README.md` updated.
-5. **One neovim config for both machines** via `lua/core/env.lua`; verified, pushed.
-6. **PAUSED — removing those gates**: plan was `nodejs`/`npm`/`python3-pip`/`python3-venv` on the
-   server + `nvim` in `/usr/local/bin` + deleting `full`/`remote`/`KA_NVIM_FULL` and
-   `nvim-sync-check`. User answered "không cần sửa lung tung nữa" — do not resume unprompted.
-7. **DEFERRED — tmux**: user chose to skip it until the problem it solves is understood
-   (no server-side session model adopted yet; `tmux.conf` has no TPM/plugins and is shared).
-8. **Guide-only interaction** with the ProDesk (user wants to build the skill themselves).
-9. **Unix philosophy is the design rule**: one job per script, silence on success, fail fast
-   and loud, parsimony (no big program/logic when a small fix exists).
+- **Branch topology**: implement on a new branch `remote-dwm` started from
+  `server-minimal@9452dbb`; do not modify `server-minimal` or `main`. Reason: the CLI-only
+  contract explicitly forbids X11/dwm on server-minimal, and main is a full desktop.
+- **Access method**: use TigerVNC standalone (Xvnc) bound to localhost with SSH tunneling.
+  Reason: vios has all DRM outputs disconnected; Xvnc works headless; the package simulation
+  adds 59 packages with no removals and SSH key login already exists.
+- **Session content**: port main's `dwm`, `dmenu`, `st` sources into a new minimal session;
+  keep only window-manager and terminal keybindings; exclude PipeWire, dunst, picom, fcitx5,
+  GTK, rofi, ka-pop, ka-clipd, dwmblocks and the full main xinitrc. Reason: minimal footprint
+  and no desktop-only dependencies on vios.
+- **Setup path**: keep the remote-dwm package/install path separate from `ka-setup-server`; add
+  a branch-local package list and build/install documentation; do not let `ks` pull X11 or
+  replace Docker CE. Reason: server-minimal remains CLI-only and vios must stay stable.
+- **Secrets**: use the existing SSH alias/key and interactive sudo; store no password or private
+  key in the repo. Reason: security and portability.
+
+## Dead ends (Do NOT retry)
+
+- `main`'s full `x11` xinitrc on vios — it launches PipeWire, dunst, picom, fcitx5 and other
+  desktop daemons that are out of scope and add heavy GUI dependencies.
+- Running `ka-setup-server` unmodified on vios — its package CSV replaces Docker CE with
+  `docker.io`, disables `docker.service` (stopping `deepseek-agent`), and installs
+  `network-manager` on a netplan host; it has no dry-run.
+- Reinstalling vios with `install_debian.sh` — it wipes the target disk and is only for fresh
+  OS installs; vios already holds the bot and network config.
+- Using main's dwm config unchanged — its keybindings spawn `rofi`, `ka-pop`, `dwmblocks`,
+  `shot` and other tools absent from the minimal server session.
 
 ## Next steps
 
-Ordered, all require the user's go-ahead before any edit:
-
-1. **Decide one shell** — (a) zsh everywhere: `apt install zsh` on host, restore `zsh/` package,
-   `chsh -s "$(command -v zsh)"`; or (b) bash everywhere: drop the desktop zsh workflow.
-   Everything shared already lives in `shell/.config/shell/{profile,aliasrc}`.
-2. **Decide the neovim baseline** — one full config everywhere (needs the 4 packages above and
-   `nvim` in `/usr/local/bin`) vs keeping the current gates. If (1) picks zsh, do this in the
-   same pass: both remove a "remember this" rule.
-3. **Silence the `starship … at 'mise': Unknown key` warning** — either upgrade starship on the
-   host (`curl -sS https://starship.rs/install.sh | sh -s -- -y`, lands in `/usr/local/bin`) or
-   drop `[mise]` (lines 82–84) and `$mise` from `format` in `shell/.config/starship.toml`.
-4. **Fix non-interactive PATH/LANG once** — `sudo ln -sfn /home/user/.local/bin/nvim
-   /usr/local/bin/nvim` and `sudo update-locale LANG=en_US.UTF-8`; only affects
-   `ssh host 'nvim …'`, which is where the `Neovim v0.11 or higher` and locale errors came from.
-5. **Optional level-2 cleanup** (only if the user asks): remove the 3 zsh rows from
-   `pkgs/server.csv`, fix the zsh comments in `ks`, drop `<leader>…`/`Ecfz` binding in `lfrc`,
-   delete `install_debian.sh`/`INSTALL_DOCKER.md`/`fix-gpt.sh`, shrink `nvim/`.
-6. **Practice item, no repo change**: `~/bin/reachable` (ping + exit 0/1/2, silent on success),
-   then `ssh-run HOST CMD` with `-o BatchMode=yes -o ConnectTimeout=5`.
-7. **On site, once**: `F10` → `Security` → `Physical Presence Interface = Disable`; remove the
-   Ventoy USB; replace the DIY 5 V SATA power feed from the slim-DVD connector.
+1. **Ready-to-Execute**
+   - **Target files**: `N/A (git branch creation only)`
+   - **Action**: Create the target branch: `git switch -c remote-dwm server-minimal`
+   - **Verify command**: `git rev-parse --abbrev-ref HEAD && git rev-parse HEAD^{tree} && git status --porcelain=v1 --untracked-files=all` — expect `remote-dwm`, tree `573a9270b44ef37a034924a57db2fd5071356c42`, and only the two handoff files as pending changes.
+   - **Risk Tier**: `1`
+2. Read the audit report and `main` assets; choose the exact package/file layout for
+   `remote-dwm` (dwm/dmenu/st sources, build script, VNC xstartup/systemd user service,
+   branch-local package CSV) while keeping `server-minimal` and `main` untouched.
+3. Copy the minimal sources and config into the new branch, prune keybindings/daemons that
+   need unavailable helpers, add build/install instructions and branch docs; update
+   `AGENTS.md`/README for remote-dwm scope only.
+4. On vios, make an `apt-get -s` plan first, then install minimal X11/TigerVNC/font/build
+   dependencies (sudo only for apt), configure localhost VNC and xstartup, and verify `dwm`
+   through an SSH tunnel while checking SSH, Docker/bot and netplan health after each step.
+5. Commit/push only after explicit user consent; update this handoff and verification.
 
 ## Blockers
 
-- No hard blocker. Open questions are decisions 6 (neovim baseline) and 7 (tmux), plus shell
-  choice in step 1 — the user wants to settle them by reasoning, not by more edits.
-- On-site items (PPI, USB, SATA power) cannot be done remotely: no IPMI, no KVM.
-- Known cosmetic issues left as-is by user decision: starship `mise` warning on every login;
-  `fd`/`bat` not resolvable in non-interactive shells; `WRN` about optional toolchains
-  (Go/cargo/node/npm/java/ruby/php/julia/pip) in `:checkhealth`.
+- `vios` requires an interactive sudo password for package installation; it is not recorded in
+  this repo or handoff.
 
 ## Prior handoff
 
-`docs/handoff/latest.md` (overwritten by this file). Its previous content described the state
-as of HEAD `d74c8ba`, still listed the `zsh/` package, and listed "clone dotfiles + run `ks`"
-as a next step — all superseded.
+`docs/handoff/latest.md` (previous content: "Handoff — Debian server baseline: open decisions
+after the \"one config\" experiment")
 
 ## Suggested skills
 
-- `ka-plan` — to lock decisions 1/2 (shell, neovim baseline) with explicit trade-offs before
-  any edit; this handoff is a decision backlog, not an implementation plan.
-- `git-guardian` — mandatory before any `git` action; `main` is off-limits without a request.
-- `ka-ops` — only if the user moves to Docker/Kubernetes on this host (zRAM must be disabled first).
+- `git-guardian` — branch creation, checkout and commit/push safety for step 1.
+- `ka-ops` — package install, systemd user service and VNC/SSH-tunnel deployment.
+- `ka-review` — review the remote-dwm diff for security and minimality before commit.
