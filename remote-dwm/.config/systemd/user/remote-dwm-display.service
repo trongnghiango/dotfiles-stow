@@ -1,0 +1,15 @@
+[Unit]
+Description=Xvfb display :1 with minimal dwm session
+After=network.target
+
+[Service]
+Type=simple
+Environment=HOME=%h
+Environment=XDG_RUNTIME_DIR=/run/user/%U
+Environment=XDG_SESSION_TYPE=x11
+ExecStart=%h/.local/bin/remote-dwm-session
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

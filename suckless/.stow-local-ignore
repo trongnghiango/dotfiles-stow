@@ -1,0 +1,17 @@
+# Ignore build artifacts and VCS files when stowing suckless sources.
+.*\.o$
+.*\.a$
+.*\.so$
+.*\.out$
+.*\.log$
+.*\.tar\.gz$
+.*\.orig$
+.*\.rej$
+.*\.swp$
+.*~$
+(^|/)\.local/src/dwm/dwm$
+(^|/)\.local/src/dwm/dwm-msg$
+(^|/)\.local/src/dmenu/(dmenu|stest)$
+(^|/)\.local/src/st/st$
+(^|/)\.local/src/dwmblocks/build(/|$)
+\.git

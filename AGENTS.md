@@ -1,8 +1,14 @@
-# AGENTS.md — dotfiles-stow (branch `server-minimal`)
+# AGENTS.md — dotfiles-stow (branch `server-minimal` / `remote-dwm`)
 
 > **Mục tiêu branch**: chỉ dùng cho **server hosting tối giản** trên Debian/Ubuntu.
 > Không có X11, window manager, audio, bluetooth, font GUI hay bất kỳ thành phần desktop nào.
 > Mọi khẳng định dưới đây phản ánh đúng mã nguồn hiện có trong branch.
+>
+> **Nhánh `remote-dwm`**: kế thừa `server-minimal`, thêm các module theo layout `main` —
+> `x11/`, `suckless/` (dwm/dmenu/st/dwmblocks), `rofi/`, `input-method/` (fcitx5+bamboo),
+> `remote-dwm/` (Xvfb + RustDesk headless) — cùng `pkgs/remote-dwm.csv` và Firefox ESR ngoài
+> APT; xem `docs/remote-dwm-vios.md`. Phần vận hành server (Docker CE, SSH, netplan,
+> `ka-setup-server`, `pkgs/server.csv`) vẫn giữ CLI-only; không chạy `ks` nguyên bản trên vios.
 
 ---
 
@@ -20,10 +26,16 @@ tmux/      ~/.config/tmux/tmux.conf
 pkgs/      server.csv (Debian CLI packages)
 ```
 
+Trên nhánh `remote-dwm` có thêm: `x11/`, `suckless/` (dwm/dmenu/st/dwmblocks),
+`rofi/`, `input-method/` (fcitx5+bamboo), `remote-dwm/` (systemd user unit cho Xvfb+RustDesk),
+`pkgs/remote-dwm.csv`, cùng helper scripts trong `scripts/`.
+
 Ngoài ra ở root: `install_debian.sh` (cài base OS qua debootstrap + GRUB UEFI).
 
-**Không có**: `x11/`, `picom/`, `rofi/`, `dunst/`, `gtk/`, `theme/`, `suckless/`,
-`hardware/`, `media/`, `input-method/`, `desktop/`, `brave/`, `pipewire/`, `hosts/`, `iso-profile/`.
+**Không có trên `server-minimal`**: `x11/`, `picom/`, `rofi/`, `dunst/`, `gtk/`, `theme/`,
+`suckless/`, `hardware/`, `media/`, `input-method/`, `desktop/`, `brave/`, `pipewire/`, `hosts/`,
+`iso-profile/`. Trên `remote-dwm` chỉ port `x11/`, `suckless/`, `rofi/`, `input-method/`,
+`remote-dwm/`; không port `picom`/`dunst`/`gtk`/`theme`/`hardware`/`media`/`desktop`/`brave`/`pipewire`.
 
 ---
 
@@ -68,7 +80,11 @@ cd ~/dotfiles-stow && ./scripts/.local/bin/ks
 4. **Mọi script thay đổi cấu hình phải có dry-run `--check`** khi có thể.
 5. **Chạy `./scripts/.local/bin/agent-guard`** trước khi kết thúc phiên.
 6. **Một công cụ duy nhất cho mỗi chức năng**: không giữ bản sao Bash/Python song song.
-7. **Không thêm lại thành phần desktop** (X11, WM, audio, bluetooth, font GUI) vào branch này.
+7. **Không thêm thành phần desktop vào lõi server**: X11/WM/audio/bluetooth/font GUI chỉ được
+   phép trong các module `x11/`, `suckless/`, `rofi/`, `input-method/`, `remote-dwm/` trên nhánh
+   `remote-dwm`; cấm thêm vào `pkgs/server.csv`, `ka-setup-server` hoặc package CLI khác.
+   Remote desktop chỉ qua Xvfb + RustDesk (ưu tiên direct IP qua Tailscale, không mở VNC/RDP
+   public hay port UFW mới).
 8. **Không `dlopen` / nạp native ngoài vào tiến trình lõi**.
 9. **`nvim/` chỉ có một bản**: desktop (`main`) và server (`server-minimal`) dùng chung
    đúng các file giống nhau. Khác biệt môi trường phải biểu diễn bằng runtime gate trong
@@ -120,4 +136,9 @@ cd ~/dotfiles-stow && ./scripts/.local/bin/ks
   starship 1.22, eza 0.21, systemd-zram-generator 1.2, firmware-linux-free.
   `unrar-free` chỉ có lệnh `unrar-free` (lfrc đã fallback).
 - **Firewall**: UFW mở SSH/80/443. Cần thêm port khác thì `sudo ufw allow <port>`.
+- **remote-dwm (vios)**: build bằng `remote-dwm-build --check` rồi `remote-dwm-build`; chạy
+  `Xvfb :1` + `dwm` qua `systemctl --user enable --now remote-dwm-display.service`, RustDesk
+  `--server` qua `rustdesk-headless.service` (ưu tiên direct IP qua Tailscale). Không dùng
+  TigerVNC/VNC, không mở port VNC/RDP public, không chạy `install_debian.sh`, không
+  `ka-setup-server` nguyên bản. Firefox ESR cài từ `.deb` Mozilla (không dùng snap).
 - **Reboot** sau khi chạy `ks` để áp dụng shell, group docker và sysctl.

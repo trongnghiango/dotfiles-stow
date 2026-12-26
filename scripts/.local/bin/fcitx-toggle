@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+if pidof fcitx5 >/dev/null 2>&1; then
+  fcitx5-remote -t
+else
+  fcitx5 -d &
+  MAX_TRY=20
+  while ! fcitx5-remote >/dev/null 2>&1; do
+    sleep 0.1
+    MAX_TRY=$((MAX_TRY - 1))
+    [ "$MAX_TRY" -le 0 ] && exit 1
+  done
+  fcitx5-remote -o
+fi

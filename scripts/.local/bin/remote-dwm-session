@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# remote-dwm-session — start Xvfb display :1 and the minimal dwm session.
+# Usage: remote-dwm-session --check | remote-dwm-session
+# ==============================================================================
+set -euo pipefail
+
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+STATE_DIR="$RUNTIME_DIR/remote-dwm"
+AUTH_FILE="$STATE_DIR/Xauthority"
+XINITRC="${HOME}/.config/x11/xinitrc"
+MODE="${1:-start}"
+
+usage() {
+  echo "Usage: remote-dwm-session [--check|--help]"
+}
+
+case "$MODE" in
+  --check) ;;
+  --help|-h) usage; exit 0 ;;
+  start) ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+missing=()
+for cmd in Xvfb xvfb-run xauth; do
+  command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+done
+if ((${#missing[@]} > 0)); then
+  printf 'Missing session requirements: %s\n' "${missing[*]}" >&2
+  exit 1
+fi
+if [ ! -x "$XINITRC" ]; then
+  echo "Missing executable xinitrc: $XINITRC" >&2
+  exit 1
+fi
+
+if [ "$MODE" = --check ]; then
+  printf 'would run: xvfb-run -n 1 -f %s -s "-screen 0 1600x900x24 -nolisten tcp" %s\n' "$AUTH_FILE" "$XINITRC"
+  echo "Dry-run only; no files were written."
+  exit 0
+fi
+
+install -d -m 700 "$STATE_DIR"
+exec xvfb-run -n 1 -f "$AUTH_FILE" -s "-screen 0 1600x900x24 -nolisten tcp" "$XINITRC"

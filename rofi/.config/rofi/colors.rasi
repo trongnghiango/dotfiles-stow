@@ -1,0 +1,9 @@
+/* Static Nord palette for the minimal remote rofi module. */
+* {
+    background: #2e3440;
+    background-alt: #3b4252;
+    foreground: #eceff4;
+    foreground-dim: #d8dee9;
+    border: #88c0d0;
+    selected: #88c0d0;
+}

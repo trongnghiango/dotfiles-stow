@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# remote-dwm-build — build/install dwm, dmenu, st, dwmblocks from the remote-dwm branch.
+# Usage: remote-dwm-build --check    # dry-run only
+#        remote-dwm-build            # build as user, install via sudo make install
+# ==============================================================================
+set -euo pipefail
+
+_SCRIPT_REAL="$(readlink -f "${BASH_SOURCE[0]}")"
+_SCRIPT_DIR="$(cd "$(dirname "$_SCRIPT_REAL")" && pwd)"
+DOTFILES_DIR="$(cd "$_SCRIPT_DIR/../../.." && pwd)"
+SRC_ROOT="$DOTFILES_DIR/suckless/.local/src"
+TOOLS=(dwm dmenu st dwmblocks)
+PREFIX="${PREFIX:-/usr/local}"
+
+usage() {
+  echo "Usage: remote-dwm-build [--check|--help]"
+  echo "  --check  show the build commands without running them"
+}
+
+case "${1:-}" in
+  --check) MODE=check ;;
+  --help|-h) usage; exit 0 ;;
+  "") MODE=build ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+missing=()
+for cmd in make cc pkg-config; do
+  command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+done
+if command -v pkg-config >/dev/null 2>&1; then
+  for module in fontconfig freetype2 harfbuzz xcb alsa; do
+    pkg-config --exists "$module" || missing+=("pkg-config:$module")
+  done
+fi
+if ((${#missing[@]} > 0)); then
+  printf 'Missing build requirements: %s\n' "${missing[*]}" >&2
+  echo "Install pkgs/remote-dwm.csv packages first (see docs/remote-dwm-vios.md)." >&2
+  exit 1
+fi
+
+for tool in "${TOOLS[@]}"; do
+  dir="$SRC_ROOT/$tool"
+  if [ ! -d "$dir" ]; then
+    echo "Source directory missing: $dir" >&2
+    exit 1
+  fi
+  jobs="$(nproc 2>/dev/null || echo 2)"
+  if [ "$MODE" = check ]; then
+    printf 'would build: (cd %s && make clean && make -j%s)\n' "$dir" "$jobs"
+    printf 'would install: (cd %s && sudo make install PREFIX=%s)\n' "$dir" "$PREFIX"
+    continue
+  fi
+  echo "▸ Building $tool from $dir"
+  make -C "$dir" clean
+  make -C "$dir" -j"$jobs"
+  (cd "$dir" && sudo make install PREFIX="$PREFIX")
+done
+
+if [ "$MODE" = check ]; then
+  echo "Dry-run only; no files were written."
+else
+  echo "Installed dwm, dmenu, st and dwmblocks into $PREFIX/bin."
+fi

@@ -1,0 +1,44 @@
+#TAG,NAME,TIER,DEPS,PURPOSE
+# ==============================================================================
+# REMOTE-DWM PACKAGE LIST (Ubuntu 26.04, module layout like main + RustDesk)
+# Separate from pkgs/server.csv so server-minimal and ka-setup-server stay CLI-only.
+# Apt packages: install with --no-install-recommends; simulated on vios:
+#   296 new packages, 0 removals with Xvfb + main modules + fcitx5 + RustDesk + Firefox ESR.
+# E-tagged entries are external .deb files, NOT apt package names.
+# ==============================================================================
+
+# --- Deploy helper ---
+,stow,1,deploy,GNU Stow for the remote-dwm stow modules.
+
+# --- Headless X display + composition ---
+,xvfb,2,x11,Virtual X11 display :1 for dwm + RustDesk.
+,xauth,2,x11,X11 authority handling for xvfb-run.
+,x11-xserver-utils,2,x11,xrdb/xsetroot/xrandr helpers for the X session.
+,x11-utils,2,x11,xprop/xdpyinfo for X verification.
+,fonts-dejavu-core,2,x11,Monospace font for dwm/rofi/st/fcitx5.
+
+# --- Modules from main: rofi + input-method ---
+,rofi,2,rofi,Application launcher for the dwm rofi keybindings.
+,fcitx5,2,ime,Input method framework for Vietnamese typing.
+,fcitx5-bamboo,2,ime,Bamboo Vietnamese engine for fcitx5.
+,fcitx5-frontend-gtk3,2,ime,GTK3 IM module so Firefox can use fcitx5.
+
+# --- Build dependencies (dwm patches + dmenu + st + dwmblocks) ---
+,build-essential,3,build,C compiler and make.
+,pkg-config,3,build,pkg-config for fontconfig/freetype/harfbuzz/xcb/alsa.
+,libx11-dev,3,build,X11 client headers.
+,libxinerama-dev,3,build,Xinerama headers for dwm/dmenu.
+,libxft-dev,3,build,Xft headers for dwm/dmenu/st.
+,libfontconfig1-dev,3,build,Fontconfig headers.
+,libfreetype-dev,3,build,FreeType headers.
+,libxrender-dev,3,build,XRender headers for dwm/dmenu/st and winicon.
+,libx11-xcb-dev,3,build,X11-xcb headers for the dwm swallow patch.
+,libxcb1-dev,3,build,XCB headers for dwm swallow and dwmblocks.
+,libxcb-res0-dev,3,build,XCB-res headers for the dwm swallow patch.
+,libimlib2-dev,3,build,Imlib2 headers for the dwm winicon patch.
+,libharfbuzz-dev,3,build,HarfBuzz headers for st.
+,libasound2-dev,3,build,ALSA headers required by dwmblocks.
+
+# --- External .deb packages (download + verify SHA256, do NOT apt-get install by name) ---
+E,rustdesk-1.5.5-x86_64.deb,9,external,"https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.deb sha256=351ad84e10042e061170287ef5332c9fd8d2c8a41596441ea1fefbc452f4f26f"
+E,firefox-esr_153.9.0esr~build1_amd64.deb,9,external,"https://packages.mozilla.org/apt/pool/mozilla/firefox-esr_153.9.0esr~build1_amd64_29415b408ad68558ecf4dc0726f2539a.deb sha256=e021b1d30e3f6ec584c39a468d6ad79ba391d8c221e7e4de6db371e7ce660a8e"
