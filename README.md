@@ -103,7 +103,7 @@ tắt dịch vụ thừa, timezone/locale. Login shell mặc định là **Bash*
 - `scripts/.local/bin/ka-setup-server` (alias `ks`) — thiết lập post-install.
 - `scripts/.local/bin/setup-drivers/debian.sh` — driver APT server-minimal.
 - `pkgs/remote-dwm.csv` + các module `x11/`, `suckless/`, `rofi/`, `input-method/`, `remote-dwm/` — chỉ có trên nhánh `remote-dwm` (không được `ks` cài).
-- Stow packages: `shell`, `git`, `tmux`, `nvim`, `lf`, `scripts`; trên nhánh `remote-dwm` thêm `x11`, `suckless`, `rofi`, `input-method`, `remote-dwm` và helper scripts (`rofi-launcher`, `fcitx-toggle`, `remote-dwm-build`, `remote-dwm-session`, `remote-dwm-setup`).
+- Stow packages: `shell`, `git`, `tmux`, `nvim`, `lf`, `scripts`; trên nhánh `remote-dwm` thêm `x11`, `suckless`, `rofi`, `input-method`, `remote-dwm` và helper scripts (`rofi-launcher`, `fcitx-toggle`, `remote-dwm-build`, `remote-dwm-session`, `remote-dwm-setup`, `remote-dwm-direct-ip`).
 
 ## Kiểm tra sau cài
 

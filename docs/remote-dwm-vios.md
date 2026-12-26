@@ -13,7 +13,7 @@ Thành phần tối thiểu:
 - `rofi/` — config + palette tĩnh `colors.rasi`, dùng `rofi-launcher`;
 - `input-method/` — `fcitx5` + `fcitx5-bamboo` (Telex, Unicode) và profile mặc định;
 - `remote-dwm/` — systemd user unit cho `Xvfb+dwm` và RustDesk `--server`;
-- `scripts/` — thêm `rofi-launcher`, `fcitx-toggle`, `remote-dwm-build`, `remote-dwm-session`, `remote-dwm-setup`;
+- `scripts/` — thêm `rofi-launcher`, `fcitx-toggle`, `remote-dwm-build`, `remote-dwm-session`, `remote-dwm-setup`, `remote-dwm-direct-ip`;
 - `firefox-esr` (Mozilla `.deb`, không dùng snap) để dùng DSH Web GUI;
 - `rustdesk` — RustDesk 1.5.5 `.deb` chính thức, ưu tiên kết nối direct IP qua Tailscale.
 
@@ -39,6 +39,25 @@ cd ~/.dotfiles   # nhánh remote-dwm
   health check trước/sau lỗi.
 
 Các lệnh thủ công bên dưới là chi tiết từng bước tương ứng để đối chiếu/debug.
+
+## Bật direct IP qua Tailscale + UFW an toàn (khuyến nghị)
+
+```bash
+cd ~/.dotfiles
+./scripts/.local/bin/remote-dwm-direct-ip --check
+./scripts/.local/bin/remote-dwm-direct-ip
+```
+
+- Bước apply cần terminal tương tác để nhập mật khẩu `sudo`.
+- Trước khi mở port, script thêm rule UFW theo thứ tự: `allow 22/tcp`, `allow in on tailscale0`,
+  `default deny incoming`, `default allow outgoing`, rồi `--force enable`; từ chối nếu UFW không
+  active hoặc thiếu rule SSH/tailscale0.
+- Sau đó backup `RustDesk2.toml`, bật `direct-server='Y'`, `direct-access-port='21118'`,
+  restart `rustdesk-headless.service`, kiểm tra TCP `21118` listen và reachable qua
+  `100.102.164.93:21118`.
+- Trên client local: tắt SOCKS proxy trong RustDesk (config hiện tại từng có
+  `socks5://127.0.0.1:1055`), bật Direct IP Access và nhập `100.102.164.93:21118`.
+- Không dùng RustDesk qua proxy SOCKS local khi đích là IP Tailscale (`100.102.x.x`).
 
 ## Tệp ngoài APT (tải và kiểm SHA256 trước khi cài)
 

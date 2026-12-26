@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# remote-dwm-direct-ip — enable RustDesk Direct IP on Tailscale + safe UFW rules
+# Usage:
+#   remote-dwm-direct-ip --check   # dry-run only (no sudo, no changes)
+#   remote-dwm-direct-ip --yes     # apply without confirmation prompt
+#   remote-dwm-direct-ip           # apply with confirmation prompt
+# Order: preflight -> UFW rules (SSH 22 + tailscale0) -> RustDesk direct-server -> verify
+# ==============================================================================
+set -Eeuo pipefail
+
+trap 'printf "[ERROR] failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+
+usage() {
+  echo "Usage: remote-dwm-direct-ip [--check|--yes|--help]"
+  echo "  --check  dry-run: inspect config/health/listeners; no changes, no sudo"
+  echo "  --yes    apply without the confirmation prompt (sudo still prompts)"
+}
+
+MODE=apply
+AUTO_YES=0
+case "${1:-}" in
+  --check) MODE=check ;;
+  --yes) AUTO_YES=1 ;;
+  --help|-h) usage; exit 0 ;;
+  "") ;;
+  *) usage >&2; exit 2 ;;
+esac
+if [ $# -gt 1 ]; then usage >&2; exit 2; fi
+
+_SCRIPT_REAL="$(readlink -f "${BASH_SOURCE[0]}")"
+_SCRIPT_DIR="$(cd "$(dirname "$_SCRIPT_REAL")" && pwd)"
+DOTFILES_DIR="$(cd "$_SCRIPT_DIR/../../.." && pwd)"
+RS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/rustdesk"
+RS_FILE="$RS_DIR/RustDesk2.toml"
+TAILSCALE_IP="100.102.164.93"
+DIRECT_PORT="21118"
+
+log() { printf '[remote-dwm-direct-ip] %s\n' "$*"; }
+die() { printf '[remote-dwm-direct-ip] ERROR: %s\n' "$*" >&2; exit 1; }
+
+command -v ufw >/dev/null 2>&1 || die "ufw not found"
+command -v sudo >/dev/null 2>&1 || die "sudo not found"
+command -v ss >/dev/null 2>&1 || die "ss not found"
+[ "$(id -u)" -ne 0 ] || die "run as the vios user, not root"
+branch="$(git -C "$DOTFILES_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+[ "$branch" = "remote-dwm" ] || die "expected branch remote-dwm, got: ${branch:-unknown}"
+[ -f "$RS_FILE" ] || die "missing RustDesk config: $RS_FILE"
+[ ! -L "$RS_FILE" ] || die "refusing to edit symlink RustDesk config: $RS_FILE"
+
+health_check() {
+  local ok=0
+  if docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null | grep -qE '^deepseek-agent[[:space:]].*Up[[:space:]]'; then
+    log "health: deepseek-agent Up"
+  else
+    log "health: ERROR deepseek-agent is not Up"
+    ok=1
+  fi
+  if systemctl is-active --quiet ssh 2>/dev/null || systemctl is-active --quiet sshd 2>/dev/null; then
+    log "health: ssh active"
+  else
+    log "health: ERROR ssh is not active"
+    ok=1
+  fi
+  if ip -brief addr show tailscale0 2>/dev/null | grep -q '100\.102\.164\.93'; then
+    log "health: tailscale0 $TAILSCALE_IP present"
+  else
+    log "health: ERROR tailscale0 $TAILSCALE_IP missing"
+    ok=1
+  fi
+  if [ -e /etc/netplan/00-installer-config.yaml ]; then
+    log "health: netplan config present"
+  else
+    log "health: ERROR netplan config missing"
+    ok=1
+  fi
+  return "$ok"
+}
+
+print_state() {
+  log "RustDesk config: $RS_FILE"
+  grep -nE "^[[:space:]]*(direct-server|direct-access-port)[[:space:]]*=" "$RS_FILE" || log "direct IP options: not set"
+  if [ -r /etc/ufw/ufw.conf ]; then
+    grep -n '^ENABLED=' /etc/ufw/ufw.conf || true
+  fi
+  log "listeners:"
+  ss -ltnup 2>/dev/null | grep -E "rustdesk|:${DIRECT_PORT}\b|:21119\b" || true
+}
+
+log "step 1: preflight"
+health_check || die "preflight health check failed; refusing to change anything"
+print_state
+
+if [ "$MODE" = check ]; then
+  log "--check: would add UFW rules (default deny incoming, allow outgoing, allow 22/tcp, allow in on tailscale0), enable UFW"
+  log "--check: would add direct-server = 'Y' and direct-access-port = '$DIRECT_PORT' under [options] in $RS_FILE"
+  log "--check: would restart rustdesk-headless.service and verify TCP $DIRECT_PORT"
+  log "--check complete; no changes made"
+  exit 0
+fi
+
+if [ "$AUTO_YES" -ne 1 ]; then
+  [ -t 0 ] || die "interactive terminal required for confirmation (or pass --yes)"
+  printf 'Enable RustDesk direct IP on %s:%s and restrict inbound UFW to SSH/22 + tailscale0? [y/N] ' "$TAILSCALE_IP" "$DIRECT_PORT"
+  read -r answer
+  case "$answer" in y|Y|yes|YES) ;; *) die "aborted by user" ;; esac
+fi
+
+log "step 2: authenticate sudo"
+sudo -v || die "sudo authentication failed"
+
+log "step 3: configure UFW before opening RustDesk direct port"
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow 22/tcp
+sudo ufw allow in on tailscale0
+sudo ufw --force enable
+ufw_status="$(sudo ufw status 2>&1)"
+printf '%s\n' "$ufw_status"
+printf '%s\n' "$ufw_status" | grep -q 'Status: active' || die "UFW is not active"
+printf '%s\n' "$ufw_status" | grep -qE '^22/tcp[[:space:]]+ALLOW' || die "UFW rule 22/tcp missing"
+printf '%s\n' "$ufw_status" | grep -qiE 'tailscale0.*ALLOW|ALLOW.*tailscale0' || die "UFW rule for tailscale0 missing"
+log "UFW active with SSH/22 and tailscale0 allowed"
+
+log "step 4: enable RustDesk direct IP in $RS_FILE"
+umask 077
+backup="$RS_FILE.bak.$(date +%Y%m%d_%H%M%S)"
+cp -a "$RS_FILE" "$backup"
+chmod 600 "$backup"
+tmp="$(mktemp "$RS_DIR/.RustDesk2.toml.XXXXXX")"
+has_options=0
+while IFS= read -r line || [ -n "$line" ]; do
+  if [[ "$line" =~ ^\[options\][[:space:]]*$ ]]; then
+    printf '%s\n' "[options]" "direct-server = 'Y'" "direct-access-port = '$DIRECT_PORT'" >> "$tmp"
+    has_options=1
+    continue
+  fi
+  if [[ "$line" =~ ^direct-server[[:space:]]*= ]] || [[ "$line" =~ ^direct-access-port[[:space:]]*= ]]; then
+    continue
+  fi
+  printf '%s\n' "$line" >> "$tmp"
+done < "$RS_FILE"
+if [ "$has_options" -eq 0 ]; then
+  printf '\n%s\n' "[options]" "direct-server = 'Y'" "direct-access-port = '$DIRECT_PORT'" >> "$tmp"
+fi
+chmod 600 "$tmp"
+mv -f "$tmp" "$RS_FILE"
+log "backup saved: $backup"
+grep -nE "^[[:space:]]*(direct-server|direct-access-port)[[:space:]]*=" "$RS_FILE" || die "direct options missing after edit"
+
+log "step 5: restart rustdesk-headless.service"
+systemctl --user restart rustdesk-headless.service
+for _ in $(seq 1 50); do
+  if systemctl --user is-active --quiet rustdesk-headless.service && ss -ltn 2>/dev/null | grep -qE ":${DIRECT_PORT}\b"; then break; fi
+  sleep 0.2
+done
+systemctl --user is-active --quiet rustdesk-headless.service || die "rustdesk-headless.service is not active"
+ss -ltn 2>/dev/null | grep -E ":${DIRECT_PORT}\b" || die "RustDesk direct port ${DIRECT_PORT} is not listening"
+if timeout 5 bash -c "exec 3<>/dev/tcp/${TAILSCALE_IP}/${DIRECT_PORT}" 2>/dev/null; then
+  log "direct port ${TAILSCALE_IP}:${DIRECT_PORT} reachable over Tailscale"
+else
+  log "WARNING: direct port ${DIRECT_PORT} not reachable on ${TAILSCALE_IP}"
+fi
+
+log "step 6: postflight health"
+health_check || die "post-change health check failed; inspect Docker/SSH/netplan immediately"
+sudo ufw status 2>&1 | sed -n '1,20p'
+ss -ltnup 2>/dev/null | grep -E "rustdesk|:${DIRECT_PORT}\b|:21119\b" || true
+log "DONE: connect from client with Direct IP Access to ${TAILSCALE_IP}:${DIRECT_PORT}"

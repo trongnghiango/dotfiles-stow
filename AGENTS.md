@@ -29,7 +29,8 @@ pkgs/      server.csv (Debian CLI packages)
 Trên nhánh `remote-dwm` có thêm: `x11/`, `suckless/` (dwm/dmenu/st/dwmblocks),
 `rofi/`, `input-method/` (fcitx5+bamboo), `remote-dwm/` (systemd user unit cho Xvfb+RustDesk),
 `pkgs/remote-dwm.csv`, cùng helper scripts trong `scripts/` (setup tuần tự an toàn:
-`scripts/.local/bin/remote-dwm-setup --check` rồi chạy thật).
+`scripts/.local/bin/remote-dwm-setup --check` rồi chạy thật; direct IP Tailscale + UFW:
+`scripts/.local/bin/remote-dwm-direct-ip --check` rồi chạy thật).
 
 Ngoài ra ở root: `install_debian.sh` (cài base OS qua debootstrap + GRUB UEFI).
 
